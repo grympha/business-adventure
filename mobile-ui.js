@@ -43,3 +43,12 @@ export function planInput({key,label,value,min,max,step,disabled=false}){
  const title=esc(label),id=esc(key),stepText=money(step);
  return '<div class="budget-input-row"><button data-plan-adjust="'+id+':-1" class="budget-step" type="button" aria-label="Decrease '+title+' by '+stepText+'" '+(lower?'disabled':'')+'>−</button><input type="range" id="plan-'+id+'" data-plan="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'" '+(disabled?'disabled':'')+' aria-label="'+title+'"><button data-plan-adjust="'+id+':1" class="budget-step" type="button" aria-label="Increase '+title+' by '+stepText+'" '+(upper?'disabled':'')+'>+</button></div><div class="budget-range-note"><span>'+money(min)+'</span><span>Tap +/−: '+stepText+'</span><span>'+money(max)+'</span></div>'
 }
+
+// Responsive disclosure wrapper. Open/closed state is presentation-only and never part of the company save.
+// On desktop the original section heading and controls are rendered without disclosure.
+export function compactPanel({id,title,summary='',heading='',content='',mobile=false,openPanels,defaultOpen=false,className='panel'}){
+ const label=heading||'<h2>'+esc(title)+'</h2>';
+ if(!mobile)return '<section class="'+className+'">'+label+content+'</section>';
+ const opened=openPanels?.has(id)?openPanels.get(id):defaultOpen;
+ return '<details class="'+className+' compact-panel" data-compact-panel="'+esc(id)+'"'+(opened?' open':'')+'><summary class="compact-summary"><h2><span class="compact-title">'+esc(title)+'</span>'+(summary?'<small class="compact-description">'+esc(summary)+'</small>':'')+'</h2></summary><div class="compact-content">'+content+'</div></details>';
+}

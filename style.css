@@ -126,3 +126,27 @@
  .mobile-company-status small{font-size:.63rem}
  .section-menu-grid button{font-size:.75rem}
 }
+
+/* Compact, keyboard-accessible mobile Boardroom and Expansion groups. Desktop remains fully expanded. */
+.compact-intro{padding:.8rem .85rem;background:#202832;border:1px solid var(--line);border-radius:10px;margin:.65rem 0}
+.compact-intro h2{font-size:1.1rem;color:var(--gold);margin:0 0 .35rem}
+.compact-intro p{font-size:.88rem;color:var(--sub);line-height:1.45}
+.compact-stack{display:grid;gap:.55rem;min-width:0;margin:.65rem 0}
+.compact-panel{padding:0!important;min-width:0;overflow:visible;scroll-margin-top:150px}
+.compact-panel>summary.compact-summary{display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-height:56px;padding:.8rem .85rem;list-style:none;cursor:pointer;border-radius:10px;color:var(--ink);touch-action:manipulation}
+.compact-panel>summary::-webkit-details-marker{display:none}
+.compact-panel>summary::after{content:"";display:block;width:8px;height:8px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg);flex:none;margin-right:3px;margin-top:-4px}
+.compact-panel[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+.compact-panel[open]>summary{background:#292a25;border-bottom:1px solid #635942;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.compact-panel>summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.compact-panel>summary h2{display:grid;gap:.3rem;min-width:0;font-size:1rem;line-height:1.3}
+.compact-description{color:var(--sub);font-weight:600;font-size:.8rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.compact-content{padding:.85rem;min-width:0}
+.compact-content .exec-grid,.compact-content .branch-grid{margin-top:.4rem}
+.compact-content .reportrows:first-child{margin-top:0}
+.compact-panel:not([open]) .compact-content{display:none}
+.board-compact-reports{margin-top:.55rem}
+.repair-link{display:inline-flex;align-items:center;min-height:44px;line-height:1.35}
+@media(max-width:350px){.compact-panel>summary.compact-summary{padding:.72rem .7rem}.compact-content{padding:.65rem}}
+
+.settings-layout button{min-height:44px}

@@ -7,3 +7,9 @@
 .cloud-feedback{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.65rem .9rem;border:1px solid #6d583a;background:#302a21;color:var(--gold);font-weight:750;border-radius:9px;text-decoration:none;line-height:1.4;text-align:center}
 .cloud-feedback:hover{background:#413528;border-color:var(--gold)}.cloud-feedback:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @media(max-width:480px){.cloud-footer-links>*{width:100%;text-align:center}}
+/* Utility navigation and disclosure touch targets. */
+.cloud-brand,.cloud-back{min-height:44px}
+.cloud-back{display:inline-flex;align-items:center;justify-content:center;gap:.25rem}
+.cloud-help summary,.cloud-manage summary{min-height:44px;padding:.35rem 0}
+.cloud-help a{display:inline-flex;align-items:center;min-height:44px}
+.cloud-back:focus-visible,.cloud-brand:focus-visible,.cloud-help summary:focus-visible,.cloud-manage summary:focus-visible,.cloud-help a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
