@@ -1,0 +1,37 @@
+{
+  "id": "/business-adventure/",
+  "name": "Business Adventure",
+  "short_name": "Business CEO",
+  "description": "Build your own fictional business empire, from startup to global corporation.",
+  "start_url": "/business-adventure/",
+  "scope": "/business-adventure/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111419",
+  "theme_color": "#181d25",
+  "categories": [
+    "games",
+    "education",
+    "business"
+  ],
+  "icons": [
+    {
+      "src": "/business-adventure/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/business-adventure/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/business-adventure/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
