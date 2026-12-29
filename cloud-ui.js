@@ -1,11 +1,26 @@
+import {cloudActions} from './cloud-view.js';
 import {connect} from './cloud-api.js';
 import {currentProfile,selectProfile,slot,meta,setMeta} from './profile-store.js';
 import {pack,unpack,apply,hasProgress,summary} from './game-adapter.js';
 const $=id=>document.getElementById(id);let api,user,remote,busy=false;
 function status(s){$('status').textContent=s}
 function button(id,enable){$(id).disabled=!enable||busy}
-function view(){const logged=!!user,uid=user?.uid,account=uid&&slot(uid);$('who').textContent=logged?(user.email||'Google account'):'Guest (not signed in)';$('login').hidden=logged;$('logout').hidden=!logged;$('actions').hidden=!logged;$('guest-summary').textContent=summary(slot(null));$('account-summary').textContent=logged?summary(account):'Sign in to see account progress';$('cloud-summary').textContent=remote?('Cloud revision '+remote.revision+' · '+(remote.updatedAt?.toDate()?.toLocaleString()||'saved')):'No cloud save found';
- button('load',logged&&!!remote);button('resume',logged&&hasProgress(account));button('copy',logged&&hasProgress(slot(null)));button('fresh',logged&&!hasProgress(account)&&!remote);button('delete',logged&&!!remote);button('sync',logged&&hasProgress(account));button('logout',logged);button('login',!logged);
+function view(){
+ const logged=!!user,uid=user?.uid,account=uid&&slot(uid),local=logged&&hasProgress(account),guest=hasProgress(slot(null)),cloud=!!remote;
+ const m=cloudActions({logged,local,guest,remote:cloud});
+ $('who').textContent=logged?(user.email||'Google account'):'Guest (not signed in)';
+ $('account-chip').textContent=logged?'Signed in':'Guest';$('login').hidden=logged;$('logout').hidden=!logged;$('actions').hidden=!logged;
+ $('guest-summary').textContent=guest?summary(slot(null)):'No saved company';
+ $('account-summary').textContent=logged?(local?summary(account):'No saved company'):'Sign in to see account progress';
+ $('cloud-summary').textContent=remote?('Cloud revision '+remote.revision+' · '+(remote.updatedAt?.toDate()?.toLocaleString()||'saved')):'No cloud save found';
+ $('remote-chip').textContent=cloud?'Saved':'Not saved';
+ const next={cloud:['Resume your company','Load the cloud save or continue a local account company.'],local:['Return to your company','Continue on this device. Sync to make your company available elsewhere.'],guest:['Keep your existing company','Copy your guest company into your account, or start a separate company.'],new:['Found your company','Start a new account game and grow your business.']};
+ $('next-title').textContent=next[m.next][0];$('next-desc').textContent=next[m.next][1];
+ for(const id of ['load','resume','copy','fresh','sync','export','delete']){
+  $(id).hidden=!m[id];button(id,m[id]);
+  if(['load','resume','copy','fresh'].includes(id))$(id).className=id===m.primary?'primary':'ghost';
+ }
+ $('manage').hidden=!m.manage;button('logout',logged);button('login',!logged);button('refresh',true);
 }
 async function guard(fn){if(busy)return;busy=true;view();try{await fn()}catch(e){status(e.message==='CLOUD_CONFLICT'?'Cloud changed since loading. Refresh the account before choosing again.':e.message||'Cloud unavailable. Local progress is safe.')}finally{busy=false;view()}}
 function uid(){if(!api?.user()||api.user().uid!==user?.uid)throw Error('Sign in to the intended Google account.');return user.uid}
