@@ -25,7 +25,7 @@
 .account-menu[data-tone="success"] .account-indicator{background:#7cceb1}
 .account-menu[data-tone="pending"] .account-indicator{background:#e8c17e}
 .account-menu[data-tone="warning"] .account-indicator{background:#f49b97}
-#header .account-menu #beyond-cloud-controls{display:grid!important;position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(340px,calc(100vw - 28px));max-width:none!important;min-width:0;max-height:min(70vh,calc(100dvh - 86px));overflow:auto;overscroll-behavior:contain;margin:0!important;padding:14px!important;gap:11px;border:1px solid #6d583a;background:#1b2028;color:#f3f0e7;opacity:1;box-shadow:0 12px 35px #080d15b3;text-align:left;box-sizing:border-box}
+#header .account-menu #beyond-cloud-controls{display:grid!important;position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(340px,calc(100vw - 42px));max-width:none!important;min-width:0;max-height:min(70vh,calc(100dvh - 86px));overflow:auto;overscroll-behavior:contain;margin:0!important;padding:14px!important;gap:11px;border:1px solid #6d583a;background:#1b2028;color:#f3f0e7;opacity:1;box-shadow:0 12px 35px #080d15b3;text-align:left;box-sizing:border-box}
 #header .account-menu:not([open]) #beyond-cloud-controls{display:none!important}
 #header .account-menu #beyond-cloud-controls .beyond-status-copy{flex:none;min-width:0}
 #header .account-menu #beyond-cloud-controls .beyond-status-actions{display:grid;grid-template-columns:1fr;gap:7px;width:100%;min-width:0}

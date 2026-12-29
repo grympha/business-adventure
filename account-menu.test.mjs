@@ -28,7 +28,7 @@ test('closed/default native summary lives in stable header with feedback and acc
  assert(html.includes('href="./feedback.html?lang=en"'));assert(html.includes('href="./cloud.html"'));assert(html.includes('data-sync-now hidden'));
  assert(css.includes('#header .account-menu:not([open]) #beyond-cloud-controls{display:none!important}'));
  assert(css.includes('position:absolute;top:calc(100% + 8px);right:0;'));
- assert(css.includes('width:min(340px,calc(100vw - 28px))'));
+ assert(css.includes('width:min(340px,calc(100vw - 42px))'));
  assert(css.includes('grid-template-columns:minmax(0,1fr) auto'));
  assert(css.includes('min-height:44px'));
  assert(source.includes("hd=$('#header-dynamic')"));assert(!source.includes("hd=$('#header')"));assert(source.includes("if(e.target.closest('#account-menu'))return"));
