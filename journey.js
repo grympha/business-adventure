@@ -1,11 +1,12 @@
+import {newGuide,normalizeGuide,refreshGuide} from './ceo-guide.js';
 // Local single-player CEO career, achievements and victory conditions.
 export const difficulties={
- standard:{name:'Standard CEO',description:'Balanced business costs and demand. Recommended for most players.',cost:1,acquire:1,morale:0},
- relaxed:{name:'Learning CEO',description:'Direct costs −12%, acquisition +5%, monthly HQ morale +1. Learn without as much financial pressure.',cost:.88,acquire:1.05,morale:1},
- challenge:{name:'Turnaround CEO',description:'Direct costs +12%, acquisition −8%, monthly HQ morale −1. More demanding decisions.',cost:1.12,acquire:.92,morale:-1}
+ standard:{name:'Standard CEO',description:'Moderate costs, demand and reputation pressure. Recommended for most players.',cost:1.04,acquire:.96,morale:0,pressure:1},
+ relaxed:{name:'Learning CEO',description:'Direct costs −12%, acquisition +5%, monthly HQ morale +1 and gentler trust penalties. Learn without as much financial pressure.',cost:.88,acquire:1.05,morale:1,pressure:.65},
+ challenge:{name:'Turnaround CEO',description:'Direct costs +16%, acquisition −10%, monthly HQ morale −1 and stronger trust penalties. More demanding decisions.',cost:1.16,acquire:.90,morale:-1,pressure:1.25}
 };
 export const difficultyOf=s=>difficulties[s.journey?.difficulty]||difficulties.standard;
-export function newJourney(difficulty='standard'){return {v:1,difficulty:Object.hasOwn(difficulties,difficulty)?difficulty:'standard',earned:{},legacy:[],victory:null}}
+export function newJourney(difficulty='standard',guided=false){return {v:1,difficulty:Object.hasOwn(difficulties,difficulty)?difficulty:'standard',earned:{},legacy:[],victory:null,...(guided?{guide:newGuide()}:{})}}
 export const missions=[
  {id:'firstClose',icon:'📋',title:'Open for business',desc:'Close the first month and review your actual financial statement.',tab:'finance',test:s=>s.history.length>0},
  {id:'firstProfit',icon:'💵',title:'First profitable month',desc:'Close a month with positive operating profit. Review price, demand and expenses.',tab:'finance',test:s=>s.flags.firstProfit||s.history.some(h=>h.profit>0)},
@@ -28,8 +29,9 @@ export function victoryCriteria(s){
 }
 export function refreshJourney(s,completedMonth=s.month,allowVictory=false){
  if(!s.journey)s.journey=newJourney();
+ refreshGuide(s);
  for(const m of missions)if(!Object.hasOwn(s.journey.earned,m.id)&&m.test(s))s.journey.earned[m.id]=completedMonth;
  if(allowVictory&&!s.journey.victory&&!s.closed&&s.history.length&&victoryCriteria(s).every(x=>x.actual>=x.target)){const r=s.history.at(-1);s.journey.victory={month:r.month,cash:s.cash,revenue:r.revenue,profit:r.profit,staff:r.staff??s.employees.length,confidence:s.governance.confidence,difficulty:s.journey.difficulty};return true}
  return false;
 }
-export function normalizeJourney(o,s){const j=newJourney(o?.difficulty);for(const m of missions)if(Number.isSafeInteger(o?.earned?.[m.id])&&o.earned[m.id]>0)j.earned[m.id]=Math.min(o.earned[m.id],s.month);j.legacy=Array.isArray(o?.legacy)?o.legacy.filter(id=>Object.hasOwn(j.earned,id)):[];const v=o?.victory;if(v&&Number.isSafeInteger(v.month)&&v.month>=1&&v.month<=s.month&&['cash','revenue','profit','staff','confidence'].every(k=>Number.isFinite(v[k])))j.victory={...v,difficulty:j.difficulty};return j}
+export function normalizeJourney(o,s){const j=newJourney(o?.difficulty),g=normalizeGuide(o?.guide);if(g)j.guide=g;for(const m of missions)if(Number.isSafeInteger(o?.earned?.[m.id])&&o.earned[m.id]>0)j.earned[m.id]=Math.min(o.earned[m.id],s.month);j.legacy=Array.isArray(o?.legacy)?o.legacy.filter(id=>Object.hasOwn(j.earned,id)):[];const v=o?.victory;if(v&&Number.isSafeInteger(v.month)&&v.month>=1&&v.month<=s.month&&['cash','revenue','profit','staff','confidence'].every(k=>Number.isFinite(v[k])))j.victory={...v,difficulty:j.difficulty};return j}

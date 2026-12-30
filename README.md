@@ -5,3 +5,9 @@ A free, fictional CEO simulation. Build a company from startup to global enterpr
 The GitHub Pages game runs its simulation in the browser. Guest company saves stay on that device, and no account is required to play. Optional Google account play can sync your fictional account company save to Firebase while online; use Account → Cloud saves / Google to connect, review, or delete the cloud copy. Guest and account saves are separate. Download a local JSON backup under Data & install to transfer a company between browsers or devices; the backup download tool does not upload the file. Do not enter real personal or business information in a game save.
 
 Deployment: Settings → Pages → Deploy from a branch → main → /(root).
+
+## v1.2 Beta — CEO starter guide and simulation corrections
+
+New companies can use the optional nine-step **Your first 90 days as CEO** guide or free play. The guide follows actual company decisions (planning, closing and reviewing months, staffing, winning a customer contract and funding a product). Skip individual steps or hide and resume in CEO journey; choices do not grant cash or change the economy. Existing companies are not enrolled automatically.
+
+HQ fulfilment now requires Operations staff. Asset and staff capacity are displayed separately, and customer trust, morale and unmet demand have stronger effects on the Standard and Turnaround economies. Previous closed financial statements and saved cash are not recalculated. Future forecasts follow the new balance. Desktop navigation wraps, price adjustments scale with the industry, and emergency-funding restrictions and staffing bottlenecks are explained.

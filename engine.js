@@ -1,3 +1,4 @@
+import {guideMark} from './ceo-guide.js';
 import {newSector,normalizeSector,sectorSpec,sectorLimit,sectorUpkeep,sectorForecast,settleSector,trackSector,sectorEvents} from './sector.js';
 import {newJourney,normalizeJourney,difficultyOf,refreshJourney} from './journey.js';
 import {newAcquisitions,normalizeAcquisitions,target,dealGate,bidQuote,makeSubsidiary,portfolio,acquiredStaff,acquiredFixed,integrationQuote,settleAcquisitions,divestQuote,trackDeal} from './acquisitions.js';
@@ -52,13 +53,13 @@ function employee(s,id,skill){
  const d=dept(id),i=freshId(s);
  return employeeHR({id:i,name:names[(i-1)%names.length]+(i>names.length?' '+Math.ceil(i/names.length):''),department:id,specialty:id,salary:money(d.salary*getI(s).wage/50)*50,skill:skill??d.skill,performance:70,morale:76,level:1,tenure:0,lastTraining:0,lastPromotion:0});
 }
-export function createCompany({name,industry,capital=65000,seed=Date.now(),difficulty='standard'}){
+export function createCompany({name,industry,capital=65000,seed=Date.now(),difficulty='standard',guided=false}){
  if(!industries[industry])throw Error('Unknown industry');
  const I=industries[industry],capitalOk=[45000,65000,100000].includes(capital)?capital:65000;
  const s={v:1,name:String(name||'New Venture').trim().slice(0,36)||'New Venture',industry,month:1,cash:capitalOk,initial:capitalOk,demand:I.demand,quality:58,satisfaction:65,reputation:50,office:0,stage:0,profitable:0,rng:(Number.isFinite(seed)?(Math.floor(seed)>>>0):1)||1,nextId:1,employees:[],plan:{price:I.price,marketing:I.marketing,development:I.development,service:I.support},effects:{revenueBoost:0,costShock:0,qualityShock:0},pending:null,history:[],transactions:[],news:[],debt:0,loanUsed:false,closed:false,flags:{},};
  s.hr=newHR(s.rng);s.commerce=newCommerce(s.rng);s.market=newMarket(s,I);s.capital=newCapital();s.expansion=newExpansion();s.acquisitions=newAcquisitions();
  for(const k of ['sales','ops','product','support'])s.employees.push(employee(s,k));
- s.governance=newGovernance(s);s.journey=newJourney(difficulty);s.sector=newSector(s);
+ s.governance=newGovernance(s);s.journey=newJourney(difficulty,guided);s.sector=newSector(s);
  s.news.push({month:1,title:'Company founded',body:'You have a small team, a starter customer base and the first office. Set a plan and close Month 1.'});
  return s;
 }
@@ -70,7 +71,7 @@ export function normalize(o){
  s.office=int(o.office,0,0,offices.length-1);s.stage=int(o.stage,0,0,stages.length-1);s.profitable=int(o.profitable,0,0,9999);
  s.rng=int(o.rng,1,0,0xffffffff)>>>0;s.nextId=int(o.nextId,5,1,1e6);const used=new Set();
  s.employees=o.employees.filter(e=>e&&dept(e.department)&&dept(e.specialty)&&Number.isSafeInteger(e.id)&&e.id>0&&!used.has(e.id)&&used.add(e.id)).slice(0,64).map(e=>employeeHR({id:e.id,name:String(e.name||'Team member').slice(0,30),department:e.department,specialty:e.specialty,salary:int(e.salary,2800,500,50000),skill:int(e.skill,50,0,100),performance:int(e.performance,65,0,100),morale:int(e.morale,70,0,100),level:int(e.level,1,1,5),tenure:int(e.tenure,0,0,10000),lastTraining:int(e.lastTraining,0,0,s.month),lastPromotion:int(e.lastPromotion,0,0,s.month)},e));
- s.nextId=Math.max(s.nextId,...s.employees.map(e=>e.id+1),1);s.plan={...base.plan};s.closed=false;for(const k of Object.keys(s.plan))setPlan(s,k,o.plan?.[k]??s.plan[k]);
+ s.nextId=Math.max(s.nextId,...s.employees.map(e=>e.id+1),1);s.plan={...base.plan};s.journey=base.journey;s.closed=false;for(const k of Object.keys(s.plan))setPlan(s,k,o.plan?.[k]??s.plan[k]);
  s.effects={revenueBoost:int(o.effects?.revenueBoost,0,0,100),costShock:int(o.effects?.costShock,0,0,100),qualityShock:int(o.effects?.qualityShock,0,-30,30)};
  s.history=Array.isArray(o.history)?o.history.filter(h=>h&&Number.isFinite(h.month)&&Number.isFinite(h.profit)&&Number.isFinite(h.cash)).slice(-120):[];
  s.transactions=Array.isArray(o.transactions)?o.transactions.filter(x=>x&&Number.isSafeInteger(x.month)&&Number.isFinite(x.amount)&&typeof x.label==='string').slice(-120):[];
@@ -78,12 +79,24 @@ export function normalize(o){
  s.pending=o.pending&&events.some(e=>e.id===o.pending.id)&&o.pending.month===s.month?{id:o.pending.id,month:s.month}:null;
  s.debt=int(o.debt,0,0,30000);s.loanUsed=!!o.loanUsed;s.hr=normalizeHR(o.hr,s.rng,s.month);s.commerce=normalizeCommerce(o.commerce,s);s.market=normalizeMarket(o.market,s,getI(s));s.capital=normalizeCapital(o.capital);s.expansion=normalizeExpansion(o.expansion,s,getI(s));s.acquisitions=normalizeAcquisitions(o.acquisitions,s,getI(s));s.governance=normalizeGovernance(o.governance,s);s.closed=!!o.closed;s.flags=o.flags&&typeof o.flags==='object'?o.flags:{};s.journey=normalizeJourney(o.journey,s);s.sector=normalizeSector(o.sector,s);refreshJourney(s,s.history.at(-1)?.month||s.month);if(!o.journey)s.journey.legacy=Object.keys(s.journey.earned);return s;
 }
-export function planLimits(s,key){const I=getI(s);if(key==='price')return {min:money(I.price*.65),max:money(I.price*1.65),step:I.price>=100?10:I.price>=50?2:1};let factor=offices[s.office].seats/8;return {min:0,max:money(({marketing:10000,development:8000,service:5000}[key]||0)*factor),step:500}}
-export function setPlan(s,key,v){if(s.closed||!Object.hasOwn(s.plan,key)||!Number.isFinite(Number(v)))return false;const {min,max}=planLimits(s,key);s.plan[key]=int(Number(v),s.plan[key],min,max);return true}
+export function planLimits(s,key){const I=getI(s);if(key==='price')return {min:money(I.price*.65),max:money(I.price*1.65),step:I.price>=500?20:I.price>=100?10:I.price>=50?2:1};let factor=offices[s.office].seats/8;return {min:0,max:money(({marketing:10000,development:8000,service:5000}[key]||0)*factor),step:500}}
+export function setPlan(s,key,v){if(s.closed||!Object.hasOwn(s.plan,key)||!Number.isFinite(Number(v)))return false;const {min,max}=planLimits(s,key);const before=s.plan[key];s.plan[key]=int(Number(v),s.plan[key],min,max);if(s.plan[key]!==before)guideMark(s,'plan');return true}
 export const payroll=s=>s.employees.reduce((a,e)=>a+e.salary,0)+executivePayroll(s);
 export const morale=s=>s.employees.length?money(s.employees.reduce((a,e)=>a+e.morale,0)/s.employees.length):0;
 export function departmentPower(s,id){return s.employees.filter(e=>e.department===id).reduce((sum,e)=>sum+(id==='product'&&assignedToProject(s,e.id)?0.55:1)*(e.specialty===id?1:clamp(.5+(e.adaptability??65)/250,.65,.88))*(e.skill/65)*(.65+e.morale/200)*(.75+e.performance/280),0)}
-export function rawStaffCapacity(s){const I=getI(s);return money(I.capacity*(1.3+departmentPower(s,'ops')*1.22+departmentPower(s,'product')*.28)*executiveEffects(s).capacity)}
+// HQ has no independent fulfilment capacity without an Operations team. Product support is useful only when Operations exists.
+export function rawStaffCapacity(s){const I=getI(s),ops=departmentPower(s,'ops');if(ops<=0)return 0;const baseline=Math.min(1,ops);return Math.max(0,money(I.capacity*(1.3*baseline+ops*1.22+departmentPower(s,'product')*.28*baseline)*executiveEffects(s).capacity))}
+export function capacityDiagnosis(s,demand,staff,asset){
+ const effective=Math.min(staff,asset),hasOps=s.employees.some(e=>e.department==='ops'),assetName=sectorSpec(s)?.asset||'assets',assetLabel=s.industry==='mamak'?'tables':assetName;
+ let kind='covered',label='Capacity covers demand',detail='The current HQ team and operating assets can meet projected demand.';
+ if(!hasOps||staff===0){kind='no-ops';label='No Operations staff';detail='HQ cannot deliver orders or contracts without Operations staff. Recruit or transfer an employee. Branches and subsidiaries operate independently.'}
+ else if(demand>effective){
+  if(asset<staff){kind='assets';label='Limited by '+assetLabel;detail='HQ operating assets are the bottleneck. Add or maintain '+assetName+'; more staff alone will not increase delivery capacity.'}
+  else if(staff<asset){kind='staff';label='Limited by staff';detail='HQ staff capacity is the bottleneck. Recruit, reassign or train Operations staff, or adjust demand.'}
+  else {kind='both';label='Limited by staff and '+assetLabel;detail='Both staff and operating assets have reached the same limit. Increase both or adjust demand.'}
+ }
+ return {kind,label,detail,staff,asset:Number.isFinite(asset)?asset:null,effective,demand}
+}
 export function directCostFactor(s){return (1+(s.effects.costShock+(s.governance.crisis?.cost||0))/100)*(1-Math.min(.14,departmentPower(s,'finance')*.035))*executiveEffects(s).cost*difficultyOf(s).cost}
 export function staffCapacity(s){return Math.min(rawStaffCapacity(s),sectorLimit(s))}
 const round100=x=>Math.round(x*100)/100;
@@ -93,23 +106,27 @@ export function forecast(s){
  const mf=marketFactors(s,I),exec=executiveEffects(s),crisis=s.governance.crisis,difficulty=difficultyOf(s);
  const priceFactor=clamp(1.18-(p.price/I.price-.9)*.85,.42,1.42);
  const costFactor=directCostFactor(s);
- const capacity=staffCapacity(s),supportCapacity=I.service*(.45+support*1.3+Math.sqrt(service/500)*.65);
+ const rawCapacity=rawStaffCapacity(s),assetCapacity=sectorLimit(s),capacity=Math.min(rawCapacity,assetCapacity),supportCapacity=I.service*(.45+support*1.3+Math.sqrt(service/500)*.65),teamMorale=morale(s),pressure=difficulty.pressure;
  const prior=s.history.at(-1)?.commerce,backlog=prior?.basePotential?1-prior.baseSold/prior.basePotential:0;
- const baseChurn=clamp(.065+(70-s.satisfaction)/300+(p.price/I.price-1)*.13+Math.max(0,backlog)*.20,.025,.42);
- const churn=Math.min(s.demand,money(s.demand*clamp(baseChurn*mf.churn,.015,.45)));
- const acquired=Math.max(0,money((I.organic+I.sales*sales+marketing*I.market*mf.marketing)*priceFactor*mf.acquisition*(.55+s.reputation/100)*(1+s.effects.revenueBoost/100)*exec.acquisition*difficulty.acquire*(1+(crisis?.acquisition||0)/100)));
+ const previousDelivery=clamp(s.history.at(-1)?.deliveryRatio??1,0,1),moraleGap=Math.max(0,70-teamMorale),trustGap=Math.max(0,72-s.satisfaction);
+ const baseChurn=clamp(.065+(70-s.satisfaction)/240+(p.price/I.price-1)*.13+Math.max(0,backlog)*.30*pressure+(1-previousDelivery)*.14*pressure+moraleGap*.0018*pressure+(ops<=0?.20:0),.025,.55);
+ const churn=Math.min(s.demand,money(s.demand*clamp(baseChurn*mf.churn,.015,.60)));
+ const trustFactor=clamp(1-trustGap*.009*pressure-moraleGap*.009*pressure-(1-previousDelivery)*.55*pressure,.18,1);
+ const acquired=Math.max(0,money((I.organic+I.sales*sales+marketing*I.market*mf.marketing)*trustFactor*priceFactor*mf.acquisition*(.55+s.reputation/100)*(1+s.effects.revenueBoost/100)*exec.acquisition*difficulty.acquire*(1+(crisis?.acquisition||0)/100)));
  const basePotential=Math.max(0,s.demand-churn+acquired);
  const commerce=allocateCommerce(s,I,basePotential,capacity,costFactor);const {potential,sold}=commerce;
- const sector=sectorForecast(s,sold,rawStaffCapacity(s));
- const deliveryRatio=potential? sold/potential:1,serviceRatio=sold?Math.min(1,supportCapacity/sold):1;
- const quality=int(s.quality + (prod>0?Math.min(6,prod*1.6+Math.sqrt(dev/600)):dev>0?.3:-1.5)-1.2 - Math.min(6,Math.max(0,(potential/capacity-1))*3)+s.effects.qualityShock+exec.quality+(crisis?.quality||0)+(sector?.qualityDelta||0),0,0,100);
- const satisfaction=int(s.satisfaction*.6+(quality*.48+deliveryRatio*30+serviceRatio*22)*.4,50,0,100);
- const reputation=int(s.reputation+(satisfaction-58)*.15+(sold>0?1:0)-Math.max(0,1-deliveryRatio)*4-(commerce.contractTotal?4*commerce.contractMissed/commerce.contractTotal:0)+mf.brand,0,0,100);
+ const sector=sectorForecast(s,sold,rawCapacity),hqBottleneck=capacityDiagnosis(s,potential,rawCapacity,assetCapacity);
+ const deliveryRatio=potential? sold/potential:1,serviceRatio=sold?Math.min(1,supportCapacity/sold):potential>0?0:1;
+ const deliveryLoad=capacity>0?potential/capacity:potential>0?3:0,staffLoad=rawCapacity>0?potential/rawCapacity:potential>0?2:0;
+ const quality=int(s.quality + (prod>0?Math.min(6,prod*1.6+Math.sqrt(dev/600)):dev>0?.3:-1.5)-1.2 - Math.min(6,Math.max(0,(deliveryLoad-1))*3)+s.effects.qualityShock+exec.quality+(crisis?.quality||0)+(sector?.qualityDelta||0),0,0,100);
+ const satisfaction=int(s.satisfaction*.6+(quality*.48+deliveryRatio*30+serviceRatio*22)*.4-Math.max(0,65-teamMorale)*.12*pressure-(ops<=0&&potential>0?5:0),50,0,100);
+ const earnedTrust=sold>0&&deliveryRatio>=.90&&teamMorale>=65?1:0;
+ const reputation=int(s.reputation+Math.max(0,satisfaction-65)*.12+earnedTrust-Math.max(0,65-satisfaction)*.16*pressure-(1-deliveryRatio)*12*pressure-moraleGap*.10*pressure-(commerce.contractTotal?6*commerce.contractMissed/commerce.contractTotal:0)+(deliveryRatio>=.9&&sold>0?mf.brand:Math.min(0,mf.brand))-(ops<=0&&potential>0?5:0),0,0,100);
  const branches=groupBranches(s,I,costFactor),acquisitions=portfolio(s,I,costFactor),revenue=commerce.revenue+branches.revenue+acquisitions.revenue,cogs=commerce.cogs+branches.cogs+acquisitions.cogs;
  const wages=payroll(s)+branches.wages+acquisitions.wages,rent=I.rent+offices[s.office].overhead+branches.rent+acquisitions.rent,fixed=450+money(s.employees.length*100)+branches.fixed+acquisitions.fixed+(sector?.upkeep||0),groupMarketing=marketing+branches.marketing+acquisitions.marketing;
  const expenses=cogs+wages+rent+fixed+groupMarketing+dev+service,profit=revenue-expenses,financing=financeForecast(s,profit),repay=financing.total,closing=s.cash+profit-repay;
- const workload={sales:clamp(money(acquired/(I.sales*Math.max(.5,sales)*1.4+I.organic+marketing*I.market*.8)*100),0,200),ops:clamp(money(potential/capacity*100),0,200),product:clamp(money(60+potential/capacity*25+dev/2000*8),0,200),support:clamp(money(sold/Math.max(1,supportCapacity)*100),0,200),finance:clamp(money(45+s.employees.length/Math.max(1,fin)*4),0,200),people:clamp(money(45+s.employees.length/Math.max(1,people)*4),0,200)};
- return {month:s.month,opening:s.cash,potential:potential+branches.demand+acquisitions.demand,sold:sold+branches.sold+acquisitions.sold,capacity:capacity+branches.capacity+acquisitions.capacity,hqCapacity:capacity,hqPotential:potential,hqSold:sold,churn,acquired,commerce,branches,acquisitions,sector,market:marketReport(s,I,commerce.baseSold,mf),revenue,cogs,wages,rent,fixed,marketing:groupMarketing,development:dev,service,expenses,profit,repay,financing,cash:closing,quality,satisfaction,reputation,deliveryRatio:round100(deliveryRatio),serviceRatio:round100(serviceRatio),workload};
+ const workload={sales:clamp(money(acquired/(I.sales*Math.max(.5,sales)*1.4+I.organic+marketing*I.market*.8)*100),0,200),ops:clamp(money(staffLoad*100),0,200),product:clamp(money(60+staffLoad*25+dev/2000*8),0,200),support:clamp(money(sold/Math.max(1,supportCapacity)*100),0,200),finance:clamp(money(45+s.employees.length/Math.max(1,fin)*4),0,200),people:clamp(money(45+s.employees.length/Math.max(1,people)*4),0,200)};
+ return {month:s.month,opening:s.cash,potential:potential+branches.demand+acquisitions.demand,sold:sold+branches.sold+acquisitions.sold,capacity:capacity+branches.capacity+acquisitions.capacity,hqCapacity:capacity,hqPotential:potential,hqSold:sold,hqBottleneck,churn,acquired,commerce,branches,acquisitions,sector,market:marketReport(s,I,commerce.baseSold,mf),revenue,cogs,wages,rent,fixed,marketing:groupMarketing,development:dev,service,expenses,profit,repay,financing,cash:closing,quality,satisfaction,reputation,deliveryRatio:round100(deliveryRatio),serviceRatio:round100(serviceRatio),workload};
 }
 function news(s,title,body){s.news.unshift({month:s.month,title,body});s.news=s.news.slice(0,60)}
 function transact(s,label,amount){s.cash+=amount;s.transactions.unshift({month:s.month,label,amount});s.transactions=s.transactions.slice(0,120)}
@@ -152,7 +169,8 @@ export function takeLoan(s,id){const p=loanOffer(s,id);if(!p?.eligible)return fa
 export function acceptInvestor(s,id){const o=investorOffers(s).find(x=>x.id===id);if(!o?.eligible)return false;for(let i=0;i<s.capital.rounds.length;i++)s.capital.rounds[i].bps=o.roundBps[i];s.capital.rounds.push({name:o.name,month:s.month,amount:o.amount,bps:o.bps,preMoney:o.preMoney});s.capital.founder=o.founder;s.capital.lastRound=s.month;transact(s,'Equity investment: '+o.name,o.amount);trackCapital(s,'Equity round closed',o.name+' invested RM'+o.amount+' for '+(o.bps/100).toFixed(2)+'% ownership.');news(s,'Investment secured',o.name+' invested RM'+o.amount+'. Founder ownership '+(o.founder/100).toFixed(2)+'%.');return true}
 export function restructure(s){const o=restructureOffer(s);if(!o?.eligible)return false;const l=s.capital.loan;l.remaining+=6;l.rate+=2;l.restructured=true;trackCapital(s,'Loan restructured','Monthly payment reduced from RM'+o.before.total+' to RM'+o.after.total+'. Term +6 months; annual rate +2 points.');news(s,'Debt restructured','Lower immediate payments but higher interest rate and longer debt term.');return true}
 export function prepayLoan(s,amount){const l=s.capital.loan;if(!l||s.closed||!Number.isFinite(amount)||amount<=0)return false;const p=Math.min(l.balance,Math.floor(amount));if(p<=0||!spend(s,p,'Commercial loan principal prepayment'))return false;l.balance-=p;l.paid+=p;trackCapital(s,'Principal prepaid','RM'+p+' prepaid; remaining principal RM'+l.balance+'.');if(!l.balance){trackCapital(s,'Loan fully repaid','Total interest RM'+l.interestPaid+'.');s.capital.loan=null}return true}
-export function emergencyFunding(s){if(s.closed||s.loanUsed||s.cash>=0||s.cash+25000<0)return false;s.loanUsed=true;s.debt=27000;transact(s,'Emergency funding (game)',25000);news(s,'Emergency bridge','RM25,000 received; total fictional repayment RM27,000, up to RM3,000 per month.');return true}
+export function emergencyFundingReason(s){if(s.closed)return 'The company has already closed.';if(s.loanUsed)return 'The one-time emergency bridge has already been used.';if(s.cash>=0)return 'Emergency funding is only available when cash is negative.';if(s.cash+25000<0)return 'RM25,000 would not restore a non-negative cash balance. Review financing options or close the company.';return ''}
+export function emergencyFunding(s){if(emergencyFundingReason(s))return false;s.loanUsed=true;s.debt=27000;transact(s,'Emergency funding (game)',25000);news(s,'Emergency bridge','RM25,000 received; total fictional repayment RM27,000, up to RM3,000 per month.');return true}
 export function closeCompany(s){if(s.closed||s.cash>=0)return false;s.closed=true;news(s,'Company closed','Your journey has ended. Review the financial history and start another company when ready.');return true}
 export const events=[...majorCrises,...sectorEvents,
  {id:'quality',title:'Customer complaints rising',body:'A quality issue is slowing customer satisfaction. How will you respond?',choices:[{label:'Fund a fix',desc:'RM2,000 now · quality +8',cost:2000,quality:8},{label:'Coach the team',desc:'RM700 now · quality +3, morale +4',cost:700,quality:3,morale:4},{label:'Defer the issue',desc:'No expense now · quality −7',cost:0,quality:-7}]},
@@ -168,7 +186,7 @@ function findCandidate(s,cid){for(const d of depts){const c=candidatesFor(s,d.id
 export function interviewCandidate(s,cid){return interview(s,findCandidate(s,cid))}
 export function hireCandidate(s,cid){
  const c=findCandidate(s,cid);if(!c||!c.interviewed||c.hired||s.employees.length>=offices[s.office].seats||!spend(s,c.fee,'Recruitment: '+c.name))return false;
- const e=employeeHR({id:freshId(s),name:c.name,department:c.department,specialty:c.department,salary:c.salary,skill:c.skill,performance:c.workSample,morale:78,level:c.band==='Senior'?3:c.band==='Experienced'?2:1,tenure:0,lastTraining:0,lastPromotion:0},{experience:c.experience,reliability:c.reliability,adaptability:c.adaptability,benchmark:c.salary});s.employees.push(e);s.hr.hired.push(c.id);record(s,'Hired',e,c.band+' · salary RM'+c.salary+'. Interview work sample '+c.workSample+'/100.');news(s,'New hire',e.name+' joined '+dept(c.department).name+' at RM'+c.salary+'/month.');return e;
+ const e=employeeHR({id:freshId(s),name:c.name,department:c.department,specialty:c.department,salary:c.salary,skill:c.skill,performance:c.workSample,morale:78,level:c.band==='Senior'?3:c.band==='Experienced'?2:1,tenure:0,lastTraining:0,lastPromotion:0},{experience:c.experience,reliability:c.reliability,adaptability:c.adaptability,benchmark:c.salary});s.employees.push(e);s.hr.hired.push(c.id);record(s,'Hired',e,c.band+' · salary RM'+c.salary+'. Interview work sample '+c.workSample+'/100.');news(s,'New hire',e.name+' joined '+dept(c.department).name+' at RM'+c.salary+'/month.');guideMark(s,'hire');return e;
 }
 const emp=(s,id)=>s.employees.find(e=>e.id===id);
 export function review(s,id){return reviewEmployee(s,emp(s,id))}
@@ -178,11 +196,11 @@ export function coach(s,id){const e=emp(s,id);if(!e||e.lastCoach===s.month||!spe
 export function raisePay(s,id,amount=300){const e=emp(s,id);if(!e||s.closed||e.lastRaise===s.month||![300,600].includes(amount))return false;return raiseResult(s,e,amount)}
 export function releaseReason(s,id,reason){const e=emp(s,id);if(!e||!['performance','redundancy'].includes(reason)||reason==='performance'&&!canPerformanceRelease(e))return false;if(!release(s,id))return false;record(s,reason==='performance'?'Performance separation':'Redundancy',e,reason==='performance'?'Two documented warnings and unsuccessful improvement plan.':'Role removed for simulated business reasons; not a performance finding.');return true}
 
-export function startProduct(s,id,plan,lead){const p=createProject(s,id,plan,lead);if(!p||!spend(s,p.spent,'Product development: '+product(s,id).name))return false;s.commerce.projects.push(p);recordCommerce(s,'Project funded',product(s,id).name+' · '+plan+' · RM'+p.spent);news(s,'Development project',product(s,id).name+' started. Assigned Product lead contributes reduced baseline capacity while building.');return true}
+export function startProduct(s,id,plan,lead){const p=createProject(s,id,plan,lead);if(!p||!spend(s,p.spent,'Product development: '+product(s,id).name))return false;s.commerce.projects.push(p);recordCommerce(s,'Project funded',product(s,id).name+' · '+plan+' · RM'+p.spent);news(s,'Development project',product(s,id).name+' started. Assigned Product lead contributes reduced baseline capacity while building.');guideMark(s,'product');return true}
 export function changeProjectLead(s,id,lead){if(s.closed||!assignProject(s,id,lead))return false;news(s,'Project reassigned',product(s,id).name+' has a new development lead.');return true}
 export function improveProduct(s,id,lead){const p=s.commerce.projects.find(p=>p.id===id);if(!p||s.cash<800||s.closed||!refineProject(s,id,lead))return false;spend(s,800,'Product refinement: '+product(s,id).name);recordCommerce(s,'Product refinement',product(s,id).name+' returned to testing.');return true}
 export function launchProduct(s,id){if(s.closed)return false;const l=launchProject(s,id,getI(s));if(!l)return false;recordCommerce(s,'Product launched',product(s,id).name+' · quality '+l.quality+'/100 · RM'+l.price+' per unit.');news(s,'Product launch',product(s,id).name+' now receives its own demand; delivery capacity is shared.');return true}
 export function changeProductPrice(s,id,n){if(s.closed)return false;return productPrice(s,id,getI(s),n)}
 export const salesLeads=s=>listLeads(s,getI(s));
 export function qualify(s,id){const l=salesLeads(s).find(l=>l.id===id);if(!l||l.status!=='lead'||s.closed||!s.employees.some(e=>e.department==='sales')||!spend(s,250,'Lead qualification: '+l.client))return false;qualifyLead(s,l);recordCommerce(s,'Lead qualified',l.client+' · '+l.units+' units/month for '+l.duration+' months.');return true}
-export function submitOffer(s,id,discount){const l=salesLeads(s).find(l=>l.id===id);if(!l||l.status!=='qualified'||s.closed||![0,5,10].includes(discount)||!s.employees.some(e=>e.department==='sales')||!spend(s,500,'Sales proposal: '+l.client))return false;const status=offerLead(s,l,discount,departmentPower(s,'sales'));recordCommerce(s,status==='won'?'Contract won':'Proposal lost',l.client+' · score '+dealScore(s,departmentPower(s,'sales'),discount)+' vs '+l.threshold+' · RM'+dealPrice(l,discount)+'/unit.');news(s,status==='won'?'Contract won':'Proposal declined',l.client+' · '+(status==='won'?'delivery commitment starts this month.':'review reputation, sales capacity or price.'));return status}
+export function submitOffer(s,id,discount){const l=salesLeads(s).find(l=>l.id===id);if(!l||l.status!=='qualified'||s.closed||![0,5,10].includes(discount)||!s.employees.some(e=>e.department==='sales')||!spend(s,500,'Sales proposal: '+l.client))return false;const status=offerLead(s,l,discount,departmentPower(s,'sales'));recordCommerce(s,status==='won'?'Contract won':'Proposal lost',l.client+' · score '+dealScore(s,departmentPower(s,'sales'),discount)+' vs '+l.threshold+' · RM'+dealPrice(l,discount)+'/unit.');news(s,status==='won'?'Contract won':'Proposal declined',l.client+' · '+(status==='won'?'delivery commitment starts this month.':'review reputation, sales capacity or price.'));if(status==='won')guideMark(s,'sales');return status}

@@ -38,10 +38,10 @@ export function navigation({tab,sector,menu=false}){
  const sheet=menu?'<button class="mobile-menu-backdrop" data-act="menu-close" aria-label="Close section menu"></button><section class="mobile-section-sheet" id="business-section-menu" role="region" aria-label="All business sections"><div class="row"><div><div class="eyebrow">COMMAND CENTER</div><h2>Business sections</h2></div><button data-act="menu-close" aria-label="Close section menu">✕</button></div><p class="helper">Current: '+esc(sectionName(tab,sector))+'</p>'+groupOrder.map(([name,ids])=>'<h3>'+name+'</h3><div class="section-menu-grid">'+ids.map(id=>all.find(e=>e[0]===id)).filter(Boolean).map(e=>navButton(e,tab)).join('')+'</div>').join('')+'</section>':'<div id="business-section-menu" hidden></div>';
  return desktop+bottom+sheet
 }
-export function planInput({key,label,value,min,max,step,disabled=false}){
+export function planInput({key,label,value,min,max,step,sliderStep=step,disabled=false}){
  const lower=disabled||value<=min,upper=disabled||value>=max;
  const title=esc(label),id=esc(key),stepText=money(step);
- return '<div class="budget-input-row"><button data-plan-adjust="'+id+':-1" class="budget-step" type="button" aria-label="Decrease '+title+' by '+stepText+'" '+(lower?'disabled':'')+'>−</button><input type="range" id="plan-'+id+'" data-plan="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'" '+(disabled?'disabled':'')+' aria-label="'+title+'"><button data-plan-adjust="'+id+':1" class="budget-step" type="button" aria-label="Increase '+title+' by '+stepText+'" '+(upper?'disabled':'')+'>+</button></div><div class="budget-range-note"><span>'+money(min)+'</span><span>Tap +/−: '+stepText+'</span><span>'+money(max)+'</span></div>'
+ return '<div class="budget-input-row"><button data-plan-adjust="'+id+':-1" class="budget-step" type="button" aria-label="Decrease '+title+' by '+stepText+'" '+(lower?'disabled':'')+'>−</button><input type="range" id="plan-'+id+'" data-plan="'+id+'" min="'+min+'" max="'+max+'" step="'+sliderStep+'" value="'+value+'" '+(disabled?'disabled':'')+' aria-label="'+title+'"><button data-plan-adjust="'+id+':1" class="budget-step" type="button" aria-label="Increase '+title+' by '+stepText+'" '+(upper?'disabled':'')+'>+</button></div><div class="budget-range-note"><span>'+money(min)+'</span><span>Tap +/−: '+stepText+'</span><span>'+money(max)+'</span></div>'
 }
 
 // Responsive disclosure wrapper. Open/closed state is presentation-only and never part of the company save.
