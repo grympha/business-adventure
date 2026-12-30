@@ -12,7 +12,7 @@ test('all industries reconcile profit drivers and cash bridge across actual clos
   const first=ceoReport(s,1);assert.equal(first.prior,undefined);assert.equal(first.cashBridge.start,65000);assert.equal(first.cashBridge.transactions,0);assert.equal(first.drivers.length,0);assert.equal(first.cashBridge.closing,a.cash);assert(first.snapshot);
   assert(hire(s,'ops'));setPlan(s,'price',s.plan.price+1);setPlan(s,'marketing',s.plan.marketing+500);
   const b=endMonth(s),r=ceoReport(s,2);assert.equal(r.prior,a);
-  assert.equal(r.cashBridge.transactions,-700);assert.equal(r.cashBridge.start+r.cashBridge.transactions+r.cashBridge.profit+r.cashBridge.repayment,b.cash);
+  assert.equal(r.cashBridge.transactions,-700);assert.equal(r.cashBridge.start+r.cashBridge.transactions+r.cashBridge.profit+r.cashBridge.repayment+r.cashBridge.invoiceAdjustment,b.cash);
   assert.equal(r.drivers.reduce((n,v)=>n+v.amount,0),b.profit-a.profit);assert.equal(r.delta,b.profit-a.profit);
   assert.equal(r.snapshot.hqStaff,s.employees.length);assert.equal(r.snapshot.price,s.plan.price);
   assert.match(ceoReportView(s,2),/Month 2 CEO report/);assert.match(ceoReportView(s,2),/Largest operating expenses/);assert.match(ceoReportView(s,2),/Month 1/);assert.match(ceoReportView(s,2),/Net profit change/);
@@ -61,5 +61,5 @@ test('real app entry point: close, open briefing, select older month, recommenda
 });
 test('financing payment and group results reconcile, including negative-cash coverage',()=>{
  const s=create();s.debt=9000;s.cash+=9000;
- const r=endMonth(s),x=ceoReport(s,1);assert.equal(x.cashBridge.transactions,9000);assert.equal(x.cashBridge.repayment,-3000);assert.equal(x.cashBridge.start+x.cashBridge.transactions+x.cashBridge.profit+x.cashBridge.repayment,r.cash);assert.equal(x.snapshot.debt,6000);
+ const r=endMonth(s),x=ceoReport(s,1);assert.equal(x.cashBridge.transactions,9000);assert.equal(x.cashBridge.repayment,-3000);assert.equal(x.cashBridge.start+x.cashBridge.transactions+x.cashBridge.profit+x.cashBridge.repayment+x.cashBridge.invoiceAdjustment,r.cash);assert.equal(x.snapshot.debt,6000);
 });

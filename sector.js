@@ -1,3 +1,4 @@
+import {economyFactors} from './economy.js';
 // Industry-specific fictional operating assets. New businesses have pre-installed starter assets.
 const round=Math.round,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const sectorSpecs={
@@ -10,8 +11,8 @@ export const careModes={economy:{name:'Economy',factor:.45,recovery:0},standard:
 export const sectorSpec=s=>sectorSpecs[s.industry]||null;
 export function newSector(s){const d=sectorSpec(s);return d?{v:1,count:d.start,condition:94,maintenance:'standard',invested:0,records:[]}:null}
 export function normalizeSector(o,s){const n=newSector(s);if(!n||!o||o.v!==1)return n;const d=sectorSpec(s);n.count=Number.isFinite(o.count)?clamp(round(o.count),d.start,d.max):d.start;n.condition=Number.isFinite(o.condition)?clamp(round(o.condition),40,100):94;n.maintenance=Object.hasOwn(careModes,o.maintenance)?o.maintenance:'standard';n.invested=Number.isFinite(o.invested)?Math.max(0,round(o.invested)):0;n.records=Array.isArray(o.records)?o.records.filter(x=>x&&Number.isFinite(x.month)&&typeof x.title==='string').slice(0,36):[];return n}
-export function sectorLimit(s){const d=sectorSpec(s),a=s.sector;return d&&a?Math.max(1,round(d.throughput*a.count*(.65+.35*a.condition/100))):Infinity}
-export function sectorUpkeep(s){const d=sectorSpec(s),a=s.sector;return d&&a?round(a.count*(d.monthly+d.maintenance*careModes[a.maintenance].factor)):0}
+export function sectorLimit(s){const d=sectorSpec(s),a=s.sector;return d&&a?Math.max(1,round(d.throughput*a.count*(.65+.35*a.condition/100)*economyFactors(s).capacity)):Infinity}
+export function sectorUpkeep(s){const d=sectorSpec(s),a=s.sector;return d&&a?round(a.count*(d.monthly+d.maintenance*careModes[a.maintenance].factor)*economyFactors(s).inflation):0}
 export function sectorForecast(s,sold,staffLimit){const d=sectorSpec(s),a=s.sector;if(!d||!a)return null;const limit=sectorLimit(s),util=clamp(sold/Math.max(1,limit),0,1),condition=clamp(round(a.condition+careModes[a.maintenance].recovery-d.wear*(.5+util*.5)),40,100);return {count:a.count,condition:a.condition,nextCondition:condition,limit,staffLimit,capacity:Math.min(limit,staffLimit),upkeep:sectorUpkeep(s),utilization:round(util*100),qualityDelta:a.condition<80?-Math.ceil((80-a.condition)/12):a.condition>=95?1:0}}
 export function trackSector(s,title){s.sector.records.unshift({month:s.month,title});s.sector.records=s.sector.records.slice(0,36)}
 export function setMaintenance(s,key){if(s.closed||!s.sector||!Object.hasOwn(careModes,key))return false;s.sector.maintenance=key;return true}

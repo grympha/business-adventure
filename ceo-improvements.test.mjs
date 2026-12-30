@@ -11,7 +11,7 @@ import {pack,unpack} from './game-adapter.js';
 import {planInput,navigation} from './mobile-ui.js';
 const company=(industry='software',guided=false,seed=123)=>createCompany({name:'Fictional QA',industry,capital:65000,seed,guided});
 function clearEvent(s){if(s.pending)for(let i=0;i<4;i++)if(resolveEvent(s,i))break}
-function close(s){clearEvent(s);assert(canAdvance(s));const r=endMonth(s);assert(r);assert.equal(r.revenue-r.expenses,r.profit);assert.equal(r.opening+r.profit-r.repay,r.cash);return r}
+function close(s){clearEvent(s);assert(canAdvance(s));const r=endMonth(s);assert(r);assert.equal(r.revenue-r.expenses,r.profit);assert.equal(r.opening+r.profit-r.repay+(r.workingCapital?.adjustment??0),r.cash);return r}
 test('optional founder guide defaults only in UI, not implicit in engine or existing saves',()=>{
  const old=company(); assert(!old.journey.guide); assert(!normalize(old).journey.guide); assert.match(guideSetup(true),/data-guide-mode="guided" aria-pressed="true"/);assert.match(guideSetup(false),/data-guide-mode="free" aria-pressed="true"/);
  assert.equal(guideView(old,forecast(old),'hq',true),'');assert.match(guideView(old,forecast(old),'journey',true),/Start guide/);

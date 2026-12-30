@@ -25,14 +25,15 @@ test('pause, speed changes and manual close cancel old timers without late ticks
 });
 test('automatic mode stops for decision-required or adverse outcomes',()=>{
  const s=createCompany({name:'QA',industry:'software',seed:1}),r=forecast(s);
- assert.equal(autoPauseReason(s,r),'');
+ assert.equal(autoPauseReason(s,{...r,cash:r.opening+1000,workingCapital:{adjustment:0}}),'');
+ assert.match(autoPauseReason(s,{...r,profit:100,cash:r.opening-100,workingCapital:{adjustment:-200}}),/cash declined/);
  s.pending={id:'test'};assert.match(autoPauseReason(s,r),/board decision/);s.pending=null;
  s.cash=-5;assert.match(autoPauseReason(s,r),/cash crisis/);s.cash=65_000;
  assert.match(autoPauseReason(s,{...r,resignations:1}),/resigned/);
  s.employees[0].risk={since:r.month};assert.match(autoPauseReason(s,r),/retention warning/);s.employees[0].risk=null;
  assert.match(autoPauseReason(s,{...r,commerce:{...r.commerce,contractMissed:1}}),/delivery fell short/);
  assert.match(autoPauseReason(s,{...r,profit:-1}),/operating loss/);
- assert.match(autoPauseReason(s,r,{wasGuided:true}),/guide/);
+ assert.match(autoPauseReason(s,{...r,cash:r.opening+1000,workingCapital:{adjustment:0}},{wasGuided:true}),/guide/);
 });
 test('actual month engine closes one month then pauses for M3 board decision',()=>{
  const s=createCompany({name:'QA',industry:'software',seed:42}),r1=endMonth(s);assert(r1);assert.equal(s.month,2);const r2=endMonth(s);assert(r2);assert.equal(s.month,3);assert.match(autoPauseReason(s,r2),/board decision/);

@@ -1,3 +1,4 @@
+import {validWorkingCapital,cashAdjustment} from './economy.js';
 // Backups are local files; no upload or external storage. Import accepts only this game's versioned format.
 import {normalize,forecast,industries} from './engine.js';
 export const BACKUP_FORMAT='business-adventure-save',BACKUP_SCHEMA=1,MAX_BACKUP_BYTES=6*1024*1024,SAFETY_KEY='business-adventure-restore-safety-v1';
@@ -20,7 +21,8 @@ function validateRows(h,field,keys){
 }
 function validateHistory(h){
  require(requiredNums(h,['month','opening','potential','sold','capacity','revenue','cogs','wages','rent','fixed','marketing','development','service','expenses','profit','repay','cash','quality','satisfaction','reputation','deliveryRatio','serviceRatio','morale','staff']),'A monthly financial record is invalid.');
- require(h.revenue-h.expenses===h.profit&&h.opening+h.profit-h.repay===h.cash,'A historical cash balance does not reconcile.');
+ require(h.revenue-h.expenses===h.profit&&h.opening+h.profit-h.repay+cashAdjustment(h)===h.cash,'A historical cash balance does not reconcile.');
+ if(h.workingCapital!==undefined)require(validWorkingCapital(h.workingCapital,h),'Invalid historical invoice balance.');
  if(h.commerce){require(requiredNums(h.commerce,['basePotential','baseSold','baseRevenue','baseCogs','revenue','cogs','sold','potential'])&&array(h.commerce.lines,8)&&array(h.commerce.contracts,80)&&[...h.commerce.lines,...h.commerce.contracts].every(x=>requiredNums(x,['demand','sold','revenue','cogs'])&&typeof x.name==='string'),'Damaged commercial history.')}
  validateRows(h,'branches',['demand','sold','capacity','revenue','expenses','profit','staff']);
  validateRows(h,'acquisitions',['demand','sold','capacity','revenue','expenses','profit','staff']);
@@ -34,12 +36,13 @@ function validateState(raw){
  require(isObj(raw.plan)&&requiredNums(raw.plan,['price','marketing','development','service']),'Missing business plan.');
  tree(raw);
  for(const h of raw.history)validateHistory(h);
+ for(let i=1;i<raw.history.length;i++){const a=raw.history[i-1],b=raw.history[i];if(b.workingCapital&&a.month+1===b.month)require((a.workingCapital?.closing??0)===b.workingCapital.opening,'Invoice ledger continuity is invalid.');}
  require(raw.history.every((h,k)=>Number.isSafeInteger(h.month)&&h.month<raw.month&&(!k||h.month>raw.history[k-1].month)),'Monthly records are out of order.');
  const n=normalize(raw);require(n&&n.employees.length===raw.employees.length&&n.history.length===raw.history.length&&n.cash===raw.cash&&n.month===raw.month&&n.name===raw.name,'Save failed validation or would lose information.');
  // These imported history collections are read by charts and reports; require their exact expected shapes.
  require(n.market.records.every(x=>requiredNums(x,['month','share','total','playerSold','rank'])),'Damaged market records.');
  require(n.governance.reviews.every(x=>requiredNums(x,['month','met','confidence','delta'])&&array(x.results,3)&&x.results.every(k=>requiredNums(k,['value','target'])&&typeof k.key==='string'&&['profit','cash','revenue','reputation','satisfaction','morale','resignations'].includes(k.key))),'Damaged board reviews.');
- const r=forecast(n);require(requiredNums(r,['profit','revenue','cash','expenses','sold','capacity'])&&r.revenue-r.expenses===r.profit&&r.opening+r.profit-r.repay===r.cash,'Simulation could not load this backup.');
+ const r=forecast(n);require(requiredNums(r,['profit','revenue','cash','expenses','sold','capacity'])&&r.revenue-r.expenses===r.profit&&r.opening+r.profit-r.repay+cashAdjustment(r)===r.cash&&validWorkingCapital(r.workingCapital,r),'Simulation could not load this backup.');
  return n;
 }
 export async function makeBackup(state,now=new Date()){

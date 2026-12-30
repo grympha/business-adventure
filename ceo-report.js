@@ -22,12 +22,18 @@ export function ceoReport(s,month){
  const driverTotal=drivers.length?sum(...drivers.map(x=>x.amount)):null;
  const delta=prior?diff(r.profit,prior.profit):null;
  const reconciled=finite(driverTotal)&&driverTotal===delta;
- const cashBridge={start,transactions:diff(r.opening,start),opening:r.opening,profit:r.profit,repayment:finite(r.repay)?-r.repay:null,closing:r.cash,change:diff(r.cash,start)};
+ const cashBridge={start,transactions:diff(r.opening,start),opening:r.opening,profit:r.profit,repayment:finite(r.repay)?-r.repay:null,invoiceAdjustment:r.workingCapital?.adjustment??0,closing:r.cash,change:diff(r.cash,start)};
  const fulfilled=ratio(r.hqSold,r.hqPotential),groupFulfilled=ratio(r.sold,r.potential),margin=ratio(r.profit,r.revenue);
  const coverage=ratio(r.cash,diff(r.expenses,r.cogs)),issues=[],wins=[];
  const costMix=costs.filter(([key])=>finite(r[key])).map(([key,label])=>({label,amount:r[key],share:ratio(r[key],r.expenses)})).sort((a,b)=>b.amount-a.amount);
  if(r.cash<0)issues.push(issue('critical','Cash crisis','Closing cash was '+money(r.cash)+'. Operations cannot continue with a negative cash balance.','Review available funding and obligations','capital'));
  else if(finite(coverage)&&coverage<1)issues.push(issue('critical','Thin cash reserve','Closing cash covers '+coverage.toFixed(1)+' months of this month’s non-unit operating expenses, before financing and new investments.','Review cash and defer nonessential spending','finance'));
+ if(r.workingCapital){
+  const w=r.workingCapital;
+  if(w.late>0)issues.push(issue('watch','Late customer invoices',money(w.late)+' of scheduled collections were delayed to the next month. Review Finance staffing and payment policy.','Review working capital','finance'));
+  if(r.profit>0&&r.cash<r.opening&&w.adjustment<0)issues.push(issue('critical','Profit without positive cash movement',money(r.profit)+' operating profit, but '+money(Math.abs(w.adjustment))+' net cash deferred by invoices. Closing cash declined after financing and collection timing.','Review working capital','finance'));
+ }
+ if(r.economy&&typeof r.economy.shock==='string'&&!r.economy.shock.startsWith('No exceptional'))issues.push(issue('watch',r.economy.shock,r.economy.detail,'Review market conditions','market'));
  if(r.profit<0)issues.push(issue('critical','Operating loss',money(Math.abs(r.profit))+' of operating loss before payments and one-time transactions.','Review price, expenses and capacity together','finance'));
  else if(r.profit>0)wins.push('Positive operating profit of '+money(r.profit)+'.');
  else issues.push(issue('watch','Break-even month','Operating profit was zero; financing and one-time spending can still reduce cash.','Review margin and costs','finance'));
@@ -46,7 +52,7 @@ export function ceoReport(s,month){
  if(r.satisfaction<65||prior&&r.satisfaction<prior.satisfaction-4)issues.push(issue('watch','Customer satisfaction needs attention','HQ satisfaction '+number(r.satisfaction)+'/100'+(prior&&finite(prior.satisfaction)?' ('+signed(r.satisfaction-prior.satisfaction,number)+' pts vs prior month)':'')+'. Delivery, service capacity and quality influence customer satisfaction.','Check support capacity and service budget','hq'));
  else if(r.satisfaction>=80)wins.push('HQ customer satisfaction reached '+number(r.satisfaction)+'/100.');
  if(prior&&finite(r.reputation)&&finite(prior.reputation)&&r.reputation<prior.reputation-3)issues.push(issue('watch','Reputation declining','HQ reputation fell '+number(prior.reputation-r.reputation)+' points. Reputation and trust influence future acquisition.','Review market and customer delivery','market'));
- if(finite(r.repay)&&r.repay>0&&r.profit-r.repay<0)issues.push(issue('watch','Profit does not cover financing payments','Financing payments '+money(r.repay)+' exceed operating profit; monthly operations after payments reduced cash.','Review repayment schedule','capital'));
+ if(finite(r.repay)&&r.repay>0&&r.profit-r.repay<0)issues.push(issue('watch','Profit does not cover financing payments','Financing payments '+money(r.repay)+' exceed operating profit; operating profit alone did not cover repayments; collections may change cash.','Review repayment schedule','capital'));
  if(finite(cashBridge.transactions)&&cashBridge.transactions<0&&cashBridge.change<0)issues.push(issue('watch','Cash spent before month close','Net pre-close outflow '+money(Math.abs(cashBridge.transactions))+'. Even profitable months can consume cash when investing or paying one-time costs.','Review one-time transactions','finance'));
  if(prior&&finite(delta)&&delta<0&&reconciled){const adverse=drivers.filter(x=>x.amount<0).sort((a,b)=>a.amount-b.amount)[0];if(adverse)issues.push(issue('watch','Operating profit fell',money(Math.abs(delta))+' lower than last month. Largest negative accounting contribution: '+adverse.label+' ('+signed(adverse.amount)+').','Review financial controls','finance'))}
  if(prior&&finite(delta)&&delta>0)wins.push('Operating profit improved by '+money(delta)+' from the previous month.');

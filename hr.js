@@ -1,3 +1,4 @@
+import {salaryIndex} from './economy.js';
 // Fictional personnel model; decisions and values are game mechanics, not employment guidance.
 const candidateNames=['Iris','Haikal','Mira','Kenji','Nabil','Alia','Sanjay','Elena','Zafran','Mina','Kai','Amira','Darshan','Maya','Asher','Rania','Vikram','Lily','Idris','Nora','Afiq','Hui','Ruben','Tasha','Rehan','Suri','Kiran','Amani','Owen','Yuna','Rizal','Haris'];
 const bandNames=['Junior','Experienced','Senior'];
@@ -11,7 +12,7 @@ export function normalizeHR(raw,seed,month){const h=newHR(raw?.v===1?num(raw.see
 export function careerTitle(e,department){const titles=['Junior','Specialist','Senior','Team Lead','Manager'];return titles[clamp(e.level-1,0,4)]+' · '+department}
 export function candidatePool(s,d,industry){return [0,1,2].map((i)=>{
  const id=s.month+':'+d.id+':'+i,h=hash(s.hr.seed+':'+id),j=(shift,range)=>(h>>>shift)%range;
- const experience=[0,3,6][i]+j(3,2),skill=[52,68,82][i]+j(7,9),salary=Math.round(d.salary*industry.wage*([.82,1.12,1.46][i]+j(14,5)*.015)/50)*50;
+ const experience=[0,3,6][i]+j(3,2),skill=[52,68,82][i]+j(7,9),salary=Math.round(d.salary*industry.wage*salaryIndex(s)*([.82,1.12,1.46][i]+j(14,5)*.015)/50)*50;
  const reliability=clamp([62,75,82][i]+j(19,9),45,95),adaptability=clamp([78,67,58][i]+j(24,10),40,95);
  const workSample=clamp(Math.round(skill*.65+reliability*.35),0,100);
  const name=candidateNames[(h+7*i)%candidateNames.length]+' '+String.fromCharCode(65+(h>>>12)%26)+'.';

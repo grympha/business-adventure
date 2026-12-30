@@ -23,7 +23,7 @@ export function setCampaign(s,key){if(s.closed||!Object.hasOwn(campaigns,key))re
 export function marketFactors(s,I){
  const peers=s.market.peers,avg=peers.reduce((a,p)=>a+p.price,0)/peers.length,quality=peers.reduce((a,p)=>a+p.quality,0)/peers.length,rep=peers.reduce((a,p)=>a+p.reputation,0)/peers.length;
  // Center on startup position; changing rival prices and quality affects both acquisition and churn.
- const pressure=clamp((s.plan.price/avg-1)*.32+(quality-s.quality-7)*.003+(rep-s.reputation-14)*.002,-.28,.32);
+ const competitive=s.journey?.difficulty==='challenge'?1.2:s.journey?.difficulty==='relaxed'?.8:1;const pressure=clamp(((s.plan.price/avg-1)*.32+(quality-s.quality-7)*.003+(rep-s.reputation-14)*.002)*competitive,-.28,.32);
  const campaign=campaigns[s.market.campaign],strength=clamp(s.plan.marketing/I.marketing,0,1);
  return {averagePrice:round(avg),pressure,acquisition:clamp(1-pressure,.68,1.28),churn:clamp(1+pressure,.72,1.32)*(1+(campaign.churn-1)*strength),marketing:1+(campaign.acq-1)*strength,brand:campaign.brand*strength};
 }
@@ -37,13 +37,13 @@ export function settleMarket(s,I,r,news){
  for(const p of m.peers){
   const roll=rand(m.seed,s.month,p.id),jitter=rand(m.seed,s.month,p.id+10),old=p.price;
   let move='Maintained current strategy';
-  if(roll<.28 || (r.market.share>32&&roll<.60)){
+  if(roll<.28 || (r.market.share>25&&roll<(s.journey?.difficulty==='challenge'?.72:.60)) || (p.price>r.market.playerPrice*1.15&&roll<.42)){
    p.price=clamp(round(p.price*(.91+jitter*.04)),Math.max(1,round(I.price*.65)),round(I.price*1.55));move='Price promotion';
   }else if(roll<.47){p.price=clamp(round(p.price*1.06),Math.max(1,round(I.price*.65)),round(I.price*1.55));move='Price increase';
   }else if(roll<.68){p.quality=clamp(p.quality+3,0,100);move='Improved product quality';
   }else if(roll<.85){p.reputation=clamp(p.reputation+3,0,100);move='Brand campaign'}
   p.move=move;
-  const response=clamp((old-p.price)/I.price*.42+(p.quality-r.market.playerQuality)*.0009+(p.reputation-r.market.playerReputation)*.0005+(jitter-.5)*.075+(move==='Brand campaign'?.035:0),-.12,.13);
+  const response=clamp((old-p.price)/I.price*.42+(p.quality-r.market.playerQuality)*.0009+(p.reputation-r.market.playerReputation)*.0005+(jitter-.5)*.075+((r.economy?.season??1)-1)*.15+(move==='Brand campaign'?.035:0),-.12,.13);
   p.volume=clamp(round(p.volume*(1+response)),Math.max(1,round(I.demand*.35)),round(I.demand*18));
   if(move!=='Maintained current strategy')news(s,'Market update: '+p.name,move+(old!==p.price?' · RM'+old+' → RM'+p.price:'')+'. Effective next month.');
  }

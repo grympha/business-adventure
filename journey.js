@@ -1,9 +1,9 @@
 import {newGuide,normalizeGuide,refreshGuide} from './ceo-guide.js';
 // Local single-player CEO career, achievements and victory conditions.
 export const difficulties={
- standard:{name:'Standard CEO',description:'Moderate costs, demand and reputation pressure. Recommended for most players.',cost:1.04,acquire:.96,morale:0,pressure:1},
- relaxed:{name:'Learning CEO',description:'Direct costs −12%, acquisition +5%, monthly HQ morale +1 and gentler trust penalties. Learn without as much financial pressure.',cost:.88,acquire:1.05,morale:1,pressure:.65},
- challenge:{name:'Turnaround CEO',description:'Direct costs +16%, acquisition −10%, monthly HQ morale −1 and stronger trust penalties. More demanding decisions.',cost:1.16,acquire:.90,morale:-1,pressure:1.25}
+ standard:{name:'Standard CEO',description:'Balanced market cycles, 30-day customer invoices, moderate costs and occasional late payments.',cost:1.04,acquire:.96,morale:0,pressure:1},
+ relaxed:{name:'Learning CEO',description:'Lower costs, smaller credit exposure, no additional late-payment delays and gentler trust penalties.',cost:.88,acquire:.98,morale:1,pressure:.65},
+ challenge:{name:'Turnaround CEO',description:'Higher costs, inflation, more frequent industry shocks, stronger morale pressure and slower cash collection. Demands active working-capital management.',cost:1.23,acquire:1.00,morale:-2,pressure:1.35}
 };
 export const difficultyOf=s=>difficulties[s.journey?.difficulty]||difficulties.standard;
 export function newJourney(difficulty='standard',guided=false){return {v:1,difficulty:Object.hasOwn(difficulties,difficulty)?difficulty:'standard',earned:{},legacy:[],victory:null,...(guided?{guide:newGuide()}:{})}}
