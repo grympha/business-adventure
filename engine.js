@@ -1,3 +1,4 @@
+import {closeSnapshot} from './ceo-report.js';
 import {guideMark} from './ceo-guide.js';
 import {newSector,normalizeSector,sectorSpec,sectorLimit,sectorUpkeep,sectorForecast,settleSector,trackSector,sectorEvents} from './sector.js';
 import {newJourney,normalizeJourney,difficultyOf,refreshJourney} from './journey.js';
@@ -150,6 +151,7 @@ export function endMonth(s){
  let t=stageStatus(s,r);if(t.length&&t.every(x=>x.value>=x.target)){s.stage++;news(s,'Growth milestone',stages[s.stage].name+' achieved!');s.flags['stage'+s.stage]=true}
  if(r.profit>0)s.flags.firstProfit=true;if(r.satisfaction>=85)s.flags.trustedBrand=true;if(r.morale>=85&&s.employees.length>=4)s.flags.peopleFirst=true;
  if(refreshJourney(s,s.month,true)){news(s,'CEO journey completed','Global Corporation victory! Continue managing your company in sandbox mode.');}
+ r.ceo=closeSnapshot(s);
  s.effects={revenueBoost:0,costShock:0,qualityShock:0};s.month++;s.hr.interviews=[];s.hr.hired=[];
  if(s.cash>=0&&s.month%3===0){const choices=events.filter(e=>e.id!==s.flags.lastEvent&&!!e.major===(s.month%6===0)&&(!e.sector||e.sector===s.industry));const e=choices[Math.floor(rand(s)*choices.length)];s.pending={id:e.id,month:s.month};s.flags.lastEvent=e.id}
  if(s.cash<0)news(s,'Cash crisis','Operations are paused. Seek fictional emergency funding if available or end this company journey.');

@@ -15,3 +15,7 @@ HQ fulfilment now requires Operations staff. Asset and staff capacity are displa
 ### Month controls
 
 Close month is the primary action and immediately processes one month. Optional Auto-simulate shows a visible countdown and advances once per 8 or 4 seconds, depending on the selected pace. Auto-simulation stops for board decisions, cash crises, losses, customer delivery shortfalls, new resignation warnings or departures, and active guided-journey reviews. It also pauses when the app is hidden; it does not advance in the background.
+
+## v1.3 — Monthly CEO briefing
+
+After closing a month, the latest briefing gives the actual operating profit, closing cash and highest priority issue. Open the CEO report in Financials or choose a month from the ledger. It compares KPIs to the preceding closed month, reconciles the profit change by revenue and expense category, reconciles cash including pre-close cash movements and financing payments, and highlights delivery, contract, staffing and retention risks with links to the relevant management section. All recommendations use the selected month's recorded results. Older saves remain intact; unavailable historical fields are shown as missing rather than reconstructed. No simulation balance changes.
