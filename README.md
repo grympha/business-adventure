@@ -11,3 +11,7 @@ Deployment: Settings → Pages → Deploy from a branch → main → /(root).
 New companies can use the optional nine-step **Your first 90 days as CEO** guide or free play. The guide follows actual company decisions (planning, closing and reviewing months, staffing, winning a customer contract and funding a product). Skip individual steps or hide and resume in CEO journey; choices do not grant cash or change the economy. Existing companies are not enrolled automatically.
 
 HQ fulfilment now requires Operations staff. Asset and staff capacity are displayed separately, and customer trust, morale and unmet demand have stronger effects on the Standard and Turnaround economies. Previous closed financial statements and saved cash are not recalculated. Future forecasts follow the new balance. Desktop navigation wraps, price adjustments scale with the industry, and emergency-funding restrictions and staffing bottlenecks are explained.
+
+### Month controls
+
+Close month is the primary action and immediately processes one month. Optional Auto-simulate shows a visible countdown and advances once per 8 or 4 seconds, depending on the selected pace. Auto-simulation stops for board decisions, cash crises, losses, customer delivery shortfalls, new resignation warnings or departures, and active guided-journey reviews. It also pauses when the app is hidden; it does not advance in the background.

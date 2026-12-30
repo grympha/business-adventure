@@ -1,3 +1,4 @@
+import {autoMonthMs} from './auto-simulation.js';
 // Presentation-only mobile command center. All simulation and financial state remain in engine.mjs.
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'RM '+Math.round(n||0).toLocaleString('en-MY');
@@ -19,11 +20,12 @@ export const SECTIONS=[
 ];
 export const entries=sector=>SECTIONS.filter(x=>x[0]!=='sector'||sector).map(x=>x[0]==='sector'?[x[0],sector,x[2],x[3]]:x);
 export const sectionName=(id,sector)=>entries(sector).find(x=>x[0]===id)?.[2]||'Headquarters';
-export function timeControls({running,speed,advance,mobile=false,month}){
- return '<div class="timebox '+(mobile?'mobile-timebox':'desktop-timebox')+'">'+(!mobile?'<span class="month-chip">MONTH '+month+'</span>':'')+'<button data-act="play" class="'+(running?'running':'')+'" '+(!advance&&!running?'disabled':'')+'>'+(running?'Ⅱ Pause':'▶ Play')+'</button><button data-act="speed" class="speed-control" aria-label="Change simulation speed, currently '+speed+' times">'+speed+'×'+(mobile?'<small>Speed</small>':'')+'</button><button class="primary" data-act="tick" '+(!advance?'disabled':'')+'>Close month</button></div>'
+export function timeControls({running,speed,advance,mobile=false,month,remaining=0,progress=0}){
+ const seconds=autoMonthMs(speed)/1000,wait=Number.isFinite(remaining)?Math.max(0,Math.ceil(remaining)):seconds,fill=Math.max(0,Math.min(100,Number(progress)||0));
+ return '<div class="timebox '+(mobile?'mobile-timebox':'desktop-timebox')+'" aria-label="Month simulation controls">'+(!mobile?'<span class="month-chip">MONTH '+month+'</span>':'')+'<button type="button" data-act="play" class="auto-toggle '+(running?'running':'')+'" aria-label="'+(running?'Pause auto-simulation':'Start auto-simulation')+'" title="'+(running?'Pause before the next month closes':'Optional: automatically close months at the selected pace; pauses for decisions')+'" '+(!advance&&!running?'disabled':'')+'><span>'+(running?'Ⅱ Pause auto':'▶ Auto-simulate')+'</span>'+(running?'<small>Next in <b data-auto-remaining>'+wait+'</b>s</small><span class="auto-track" aria-hidden="true"><span data-auto-progress style="width:'+fill+'%"></span></span>':'')+'</button><button type="button" data-act="speed" class="speed-control auto-pace" aria-label="Change auto-simulation pace, currently '+seconds+' seconds per month" title="Toggle between 8 or 4 seconds per automatic month"><span>'+seconds+'s/mo</span><small>Pace</small></button><button type="button" class="primary manual-close" data-act="tick" title="Process the current business month immediately" '+(!advance?'disabled':'')+'>Close month</button></div>'
 }
 export function mobileStatus({month,cash,profit,running,speed,blocked}){
- return '<div class="mobile-company-status" aria-label="Company summary"><span><small>Month '+month+'</small><b>'+(blocked?(typeof blocked==='string'?esc(blocked):'Decision pending'):running?'Running '+speed+'×':'Paused')+'</b></span><span><small>Cash</small><b class="'+(cash<0?'negative':'gold')+'">'+money(cash)+'</b></span><span><small>Last profit</small><b class="'+(profit===null?'':profit<0?'negative':'positive')+'">'+(profit===null?'—':money(profit))+'</b></span></div>'
+ return '<div class="mobile-company-status" aria-label="Company summary"><span><small>Month '+month+'</small><b>'+(blocked?(typeof blocked==='string'?esc(blocked):'Decision pending'):running?'Auto-simulating':'Manual')+'</b></span><span><small>Cash</small><b class="'+(cash<0?'negative':'gold')+'">'+money(cash)+'</b></span><span><small>Last profit</small><b class="'+(profit===null?'':profit<0?'negative':'positive')+'">'+(profit===null?'—':money(profit))+'</b></span></div>'
 }
 const groupOrder=[
  ['Manage',['hq','sector','finance','hr','journey']],
