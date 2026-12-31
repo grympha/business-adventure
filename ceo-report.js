@@ -1,3 +1,4 @@
+import {totalDebt} from './capital.js';
 // Closed-month briefing. Never use the live forecast or today's staffing to explain a past month.
 const finite=Number.isFinite;
 const sum=(...xs)=>xs.every(finite)?xs.reduce((a,b)=>a+b,0):null;
@@ -10,7 +11,7 @@ export const percent=n=>finite(n)?(n*100).toFixed(1).replace(/\.0$/,'')+'%':'—
 const costs=[['cogs','Direct costs'],['wages','Payroll'],['rent','Rent / HQ overhead'],['fixed','Other fixed costs'],['marketing','Marketing'],['development','Product / quality'],['service','Customer service']];
 const issue=(severity,title,detail,action,tab)=>({severity,title,detail,action,tab});
 export function closeSnapshot(s){
- return {v:1,hqStaff:s.employees.length,operations:s.employees.filter(e=>e.department==='ops').length,retention:s.employees.filter(e=>e.risk).length,stage:s.stage,debt:s.debt+(s.capital.loan?.balance||0),price:s.plan.price};
+ return {v:1,hqStaff:s.employees.length,operations:s.employees.filter(e=>e.department==='ops').length,retention:s.employees.filter(e=>e.risk).length,stage:s.stage,debt:totalDebt(s),price:s.plan.price};
 }
 function validSnapshot(v){return v?.v===1&&['hqStaff','operations','retention','stage','debt','price'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)}
 export function ceoReport(s,month){
@@ -37,6 +38,7 @@ export function ceoReport(s,month){
  if(r.profit<0)issues.push(issue('critical','Operating loss',money(Math.abs(r.profit))+' of operating loss before payments and one-time transactions.','Review price, expenses and capacity together','finance'));
  else if(r.profit>0)wins.push('Positive operating profit of '+money(r.profit)+'.');
  else issues.push(issue('watch','Break-even month','Operating profit was zero; financing and one-time spending can still reduce cash.','Review margin and costs','finance'));
+ if(r.challengeEvents?.length)for(const title of r.challengeEvents){if(title==='CEO scenario ended')issues.push(issue('watch',title,'The deadline or a scenario condition was not met. Your regular career can continue.','Review challenge result','journey'));else wins.push(title+'. Review your CEO journey for the saved result.');}
  const bottleneck=r.hqBottleneck;
  if(bottleneck?.kind==='no-ops')issues.push(issue('critical','No HQ delivery capacity','No Operations capacity was available when this month was processed. Independent branches and subsidiaries may still earn revenue.','Review Operations staffing','hr'));
  else if(finite(fulfilled)&&fulfilled<.9){

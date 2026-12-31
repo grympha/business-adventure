@@ -22,6 +22,7 @@ export function createAutoClock({onTick,onPulse=()=>{},now=()=>performance.now()
 export function autoPauseReason(s,r,{wasGuided=false}={}){
  if(s.closed)return 'company closed';
  if(s.cash<0)return 'cash crisis needs your attention';
+ if(r.challengeEvents?.length)return 'review your challenge result';
  if(s.pending)return 'board decision required';
  if(r.resignations>0||r.branches?.rows?.some(x=>x.resignation))return 'an employee resigned';
  if(s.employees.some(e=>e.risk?.since===r.month))return 'a new employee retention warning needs review';
