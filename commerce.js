@@ -1,3 +1,4 @@
+import {studioItem,studioBusy,activeProjects,activeDevelopment,validProductEmployee,projectWork,lineDemand,liveMetrics,pilotFeedback,launchStudio} from './product-studio.js';
 // Fictional products and customer contracts. All prices/demand are simulation values.
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),rnd=n=>Math.round(n);
 const num=(v,f=0,a=0,b=1e9)=>Number.isFinite(v)?clamp(Math.round(v),a,b):f;
@@ -37,31 +38,22 @@ const clients=['Orchard Group','Meridian Works','Cedar Collective','Northstar St
 export function newCommerce(seed){return {v:1,seed:seed>>>0,projects:[],lines:[],opps:[],contracts:[],records:[]}}
 export function product(s,id){return catalog[s.industry]?.find(x=>x.id===id)}
 export function normalizeCommerce(raw,s){const v=newCommerce(raw?.v===1?num(raw.seed,s.rng,0,0xffffffff):s.rng);if(raw?.v!==1)return v;const valid=new Set(catalog[s.industry].map(x=>x.id)),used=new Set();
- v.projects=Array.isArray(raw.projects)?raw.projects.filter(p=>p&&valid.has(p.id)&&!used.has(p.id)&&used.add(p.id)&&Object.hasOwn(buildPlans,p.plan)&&['building','ready','launched'].includes(p.status)).slice(0,3).map(p=>({id:p.id,plan:p.plan,lead:num(p.lead,0,0,1e6),spent:num(p.spent),progress:num(p.progress,0,0,100),quality:num(p.quality,0,0,100),status:p.status,started:num(p.started,1),refines:num(p.refines,0,0,3)})):[];
+ v.projects=Array.isArray(raw.projects)?raw.projects.filter(p=>p&&valid.has(p.id)&&!used.has(p.id)&&used.add(p.id)&&Object.hasOwn(buildPlans,p.plan)&&['building','ready','launched','cancelled'].includes(p.status)).slice(0,3).map(p=>({id:p.id,plan:p.plan,lead:num(p.lead,0,0,1e6),spent:num(p.spent),progress:num(p.progress,0,0,100),quality:num(p.quality,0,0,100),status:p.status,started:num(p.started,1),refines:num(p.refines,0,0,3)})):[];
  const lines=new Set();v.lines=Array.isArray(raw.lines)?raw.lines.filter(p=>p&&valid.has(p.id)&&!lines.has(p.id)&&lines.add(p.id)).slice(0,3).map(p=>({id:p.id,price:num(p.price,1,1,1e6),quality:num(p.quality,60,0,100),launched:num(p.launched,1)})):[];
  v.opps=Array.isArray(raw.opps)?raw.opps.filter(o=>o&&typeof o.id==='string'&&/^\d+:[01]$/.test(o.id)&&['qualified','won','lost'].includes(o.status)).slice(-80).map(o=>({id:o.id,status:o.status,discount:num(o.discount,0,0,10),score:num(o.score)})):[];
  v.contracts=Array.isArray(raw.contracts)?raw.contracts.filter(c=>c&&typeof c.id==='string'&&typeof c.client==='string'&&Number.isFinite(c.remaining)).slice(-80).map(c=>({id:c.id,client:c.client.slice(0,40),units:num(c.units,0,0,1e6),price:num(c.price,0,0,1e6),remaining:num(c.remaining,0,0,6),duration:num(c.duration,3,1,6),delivered:num(c.delivered,0),missed:num(c.missed,0),started:num(c.started,1)})):[];
  v.records=Array.isArray(raw.records)?raw.records.filter(r=>r&&Number.isFinite(r.month)&&typeof r.title==='string'&&typeof r.detail==='string').slice(0,90):[];return v;
 }
-export function isAssignable(s,id,exclude=null){return s.employees.some(e=>e.id===id&&e.department==='product')&&!s.commerce.projects.some(p=>p.status==='building'&&p.id!==exclude&&p.lead===id)}
+export function isAssignable(s,id,exclude=null){return !!validProductEmployee(s,id)&&!studioBusy(s,id,exclude)}
 export function projectCost(s,id,plan){const p=product(s,id);return p&&buildPlans[plan]?rnd(p.baseCost*buildPlans[plan].factor):0}
-export function createProject(s,id,plan,lead){if(!product(s,id)||!Object.hasOwn(buildPlans,plan)||s.commerce.projects.some(p=>p.id===id)||!isAssignable(s,lead)||s.commerce.projects.filter(p=>p.status==='building').length>=2)return false;return {id,plan,lead,spent:projectCost(s,id,plan),progress:0,quality:0,status:'building',started:s.month,refines:0}}
-export function projectPhase(p){return p.status==='launched'?'Launched':p.status==='ready'?'Ready for launch':p.progress<30?'Design':p.progress<75?'Development':'Quality testing'}
-export function assignProject(s,id,lead){const p=s.commerce.projects.find(p=>p.id===id);if(!p||p.status!=='building'||!isAssignable(s,lead,id))return false;p.lead=lead;return true}
-export function assignedToProject(s,eid){return !!s.commerce?.projects.some(p=>p.status==='building'&&p.lead===eid)}
-export function progressProjects(s,news){
- for(const p of s.commerce.projects.filter(x=>x.status==='building')){
-  const e=s.employees.find(e=>e.id===p.lead&&e.department==='product');if(!e){if(s.month===p.started||s.month%2===0)news(s,'Project paused',product(s,p.id).name+' needs an available Product employee.');continue}
-  const step=clamp(rnd((e.skill*.31+e.performance*.14+e.morale*.07)/1.15+buildPlans[p.plan].progress),12,48);
-  const old=p.progress;p.progress=clamp(p.progress+step,0,100);
-  if(p.progress===100){p.status='ready';p.quality=clamp(rnd(25+e.skill*.42+e.performance*.18+s.quality*.13+buildPlans[p.plan].quality+p.refines*6),35,97);news(s,'Product ready',product(s,p.id).name+' completed testing with quality '+p.quality+'/100. Decide whether to launch or refine.')}
-  else if(old<30&&p.progress>=30||old<75&&p.progress>=75)news(s,'Project advanced',product(s,p.id).name+' moved to '+projectPhase(p)+'.');
- }
-}
-export function refineProject(s,id,lead){const p=s.commerce.projects.find(p=>p.id===id);if(!p||p.status!=='ready'||p.refines>=3||!isAssignable(s,lead,id)||s.commerce.projects.filter(x=>x.status==='building').length>=2)return false;p.lead=lead;p.status='building';p.progress=78;p.spent+=800;p.refines++;return true}
+export function createProject(s,id,plan,lead){const prior=s.commerce.projects.find(p=>p.id===id);if(!product(s,id)||!Object.hasOwn(buildPlans,plan)||prior&&prior.status!=='cancelled'||!isAssignable(s,lead)||activeProjects(s)>=2)return false;return {id,plan,lead,spent:(prior?.spent||0)+projectCost(s,id,plan),progress:0,quality:0,status:'building',started:s.month,refines:0}}
+export function projectPhase(p){return p.status==='cancelled'?'Cancelled':p.status==='launched'?'Launched':p.status==='ready'?'Ready for launch':p.progress<30?'Design':p.progress<75?'Development':'Quality testing'}
+export function assignProject(s,id,lead){const p=s.commerce.projects.find(p=>p.id===id);if(!p||p.status!=='building'||!isAssignable(s,lead,id))return false;p.lead=lead;const x=studioItem(s,id);x.team=x.team.filter(e=>e!==lead);return true}
+export function assignedToProject(s,eid){return studioBusy(s,eid)}
+export function refineProject(s,id,lead){const p=s.commerce.projects.find(p=>p.id===id),x=studioItem(s,id);if(!p||p.status!=='ready'||x.pilot?.status==='running'||p.refines>=3||!isAssignable(s,lead,id)||activeProjects(s)>=2)return false;p.lead=lead;p.status='building';p.progress=78;p.spent+=800;p.refines++;x.paused=false;x.team=[];return true}
 export function launchProject(s,id,I){
- const p=s.commerce.projects.find(p=>p.id===id),d=product(s,id);if(!p||p.status!=='ready'||s.commerce.lines.some(l=>l.id===id))return false;
- p.status='launched';const line={id,price:rnd(I.price*d.price),quality:p.quality,launched:s.month};s.commerce.lines.push(line);return line
+ const p=s.commerce.projects.find(p=>p.id===id),d=product(s,id),x=studioItem(s,id);if(!p||p.status!=='ready'||x.pilot?.status==='running'||s.commerce.lines.some(l=>l.id===id))return false;
+ p.status='launched';const line={id,price:rnd(I.price*d.price),quality:p.quality,launched:s.month};s.commerce.lines.push(line);launchStudio(s,id);return line
 }
 export function listLeads(s,I){const out=[];
  for(let month=Math.max(1,s.month-1);month<=s.month;month++)for(let i=0;i<2;i++){const id=month+':'+i,h=hash(s.commerce.seed+':'+s.industry+':'+id),client=clients[h%clients.length]+' '+(i===0?'Co.':'Services'),units=Math.max(4,rnd(I.demand*(i===0?.16:.24)*(1+(h>>>8)%4*.12)*(1+Math.min(month,60)*.014))),ref=rnd(I.price*(i===0?1.12:1.05)),threshold=48+(h>>>16)%12+(i===1?7:0),duration=i===0?3:4;
@@ -72,13 +64,21 @@ export function dealScore(s,salesPower,discount){return rnd(s.reputation*.28+s.q
 export function recordCommerce(s,title,detail){s.commerce.records.unshift({month:s.month,title,detail});s.commerce.records=s.commerce.records.slice(0,90)}
 export function qualifyLead(s,l){if(!l||l.status!=='lead'||!s.employees.some(e=>e.department==='sales'))return false;s.commerce.opps.push({id:l.id,status:'qualified',discount:0,score:0});return true}
 export function offerLead(s,l,discount,salesPower){if(!l||l.status!=='qualified'||![0,5,10].includes(discount)||!s.employees.some(e=>e.department==='sales'))return false;const rec=s.commerce.opps.find(o=>o.id===l.id);if(!rec)return false;const score=dealScore(s,salesPower,discount);rec.discount=discount;rec.score=score;const accepted=score>=l.threshold;rec.status=accepted?'won':'lost';if(accepted)s.commerce.contracts.push({id:l.id,client:l.client,units:l.units,price:dealPrice(l,discount),remaining:l.duration,duration:l.duration,delivered:0,missed:0,started:s.month});return accepted?'won':'lost'}
-export function productPrice(s,id,I,n){const line=s.commerce.lines.find(l=>l.id===id),d=product(s,id);if(!line||!Number.isFinite(n))return false;const base=rnd(I.price*d.price);line.price=clamp(rnd(n),rnd(base*.7),rnd(base*1.5));return true}
-export function allocateCommerce(s,I,basePotential,capacity,costFactor){
- let remaining=capacity;const lines=[],contracts=[];
+export function productPrice(s,id,I,n){const line=s.commerce.lines.find(l=>l.id===id),d=product(s,id);if(!line||studioItem(s,id)?.retiredAt||!Number.isFinite(n))return false;const base=rnd(I.price*d.price);line.price=clamp(rnd(n),rnd(base*.7),rnd(base*1.5));return true}
+export function allocateCommerce(s,I,basePotential,capacity,costFactor,economy={},ctx={}){
+ let remaining=capacity;const lines=[],contracts=[],pilots=[],projects=[];
  for(const c of s.commerce?.contracts||[]){if(c.remaining<1)continue;const sold=Math.min(remaining,c.units);remaining-=sold;contracts.push({id:c.id,name:c.client,demand:c.units,sold,price:c.price,revenue:rnd(sold*c.price),cogs:rnd(sold*I.cost*costFactor)+rnd(sold*c.price*(I.royalty||0))})}
- for(const l of s.commerce?.lines||[]){const d=product(s,l.id);if(!d)continue;const ref=I.price*d.price,demand=Math.max(1,rnd(I.demand*d.demand*(.4+l.quality/100)*(.55+s.reputation/100)*(1+s.stage*.28)*clamp(1.4-l.price/ref*.4,.55,1.3))),sold=Math.min(remaining,demand);remaining-=sold;lines.push({id:l.id,name:d.name,demand,sold,price:l.price,revenue:rnd(sold*l.price),cogs:rnd(sold*I.cost*d.cost*costFactor)+rnd(sold*l.price*(I.royalty||0))})}
+ for(const l of s.commerce?.lines||[]){const d=product(s,l.id),x=studioItem(s,l.id);if(!d||x.retiredAt)continue;const demand=lineDemand(s,I,d,l,economy,ctx),sold=Math.min(remaining,demand);remaining-=sold;lines.push({id:l.id,name:d.name,demand,sold,price:l.price,revenue:rnd(sold*l.price),cogs:rnd(sold*I.cost*d.cost*costFactor)+rnd(sold*l.price*(I.royalty||0))})}
+ for(const p of s.commerce.projects){
+  const d=product(s,p.id),x=studioItem(s,p.id);if(p.status==='building')projects.push(projectWork(s,d,p,buildPlans[p.plan]));if(x.upgrade&&!x.retiredAt)projects.push(projectWork(s,d,p,buildPlans.standard,'upgrade'));
+  if(p.status==='ready'&&x.pilot?.status==='running'){const demand=x.pilot.sample,sold=Math.min(remaining,demand);remaining-=sold;pilots.push({id:p.id,name:d.name+' · pilot',demand,sold,price:0,revenue:0,cogs:rnd(sold*I.cost*d.cost*costFactor)})}
+ }
  const baseSold=Math.min(remaining,basePotential),baseRevenue=rnd(baseSold*s.plan.price),baseCogs=rnd(baseSold*I.cost*costFactor)+rnd(baseRevenue*(I.royalty||0));
- const extra=[...contracts,...lines],extraDemand=extra.reduce((a,x)=>a+x.demand,0),extraSold=extra.reduce((a,x)=>a+x.sold,0);
- return {basePotential,baseSold,baseRevenue,baseCogs,royalty:rnd(baseRevenue*(I.royalty||0))+extra.reduce((a,x)=>a+rnd(x.revenue*(I.royalty||0)),0),potential:basePotential+extraDemand,sold:baseSold+extraSold,revenue:baseRevenue+extra.reduce((a,x)=>a+x.revenue,0),cogs:baseCogs+extra.reduce((a,x)=>a+x.cogs,0),contracts,lines,contractMissed:contracts.reduce((a,x)=>a+x.demand-x.sold,0),contractTotal:contracts.reduce((a,x)=>a+x.demand,0)}
+ const extra=[...contracts,...lines,...pilots],extraDemand=extra.reduce((a,x)=>a+x.demand,0),extraSold=extra.reduce((a,x)=>a+x.sold,0),potential=basePotential+extraDemand;
+ const context={...ctx,totalDemand:potential,inflation:economy.inflation};
+ for(const row of lines){const l=s.commerce.lines.find(l=>l.id===row.id),d=product(s,row.id);Object.assign(row,liveMetrics(s,d,l,row.demand,row.sold,row.revenue,row.cogs,context))}
+ for(const row of pilots)row.feedback=pilotFeedback(s.commerce.projects.find(p=>p.id===row.id),row.demand,row.sold,context);
+ const studio={marketing:lines.reduce((a,x)=>a+x.marketing,0),upkeep:lines.reduce((a,x)=>a+x.upkeep,0),development:projects.reduce((a,x)=>a+x.cost,0),pilotCosts:pilots.reduce((a,x)=>a+x.cogs,0)};
+ return {basePotential,baseSold,baseRevenue,baseCogs,royalty:rnd(baseRevenue*(I.royalty||0))+extra.reduce((a,x)=>a+rnd(x.revenue*(I.royalty||0)),0),potential,sold:baseSold+extraSold,revenue:baseRevenue+extra.reduce((a,x)=>a+x.revenue,0),cogs:baseCogs+extra.reduce((a,x)=>a+x.cogs,0),contracts,lines,pilots,projects,studio,contractMissed:contracts.reduce((a,x)=>a+x.demand-x.sold,0),contractTotal:contracts.reduce((a,x)=>a+x.demand,0)}
 }
 export function settleCommerce(s,r,news){for(const item of r.commerce.contracts){const c=s.commerce.contracts.find(x=>x.id===item.id);if(!c||c.remaining<1)continue;c.delivered+=item.sold;c.missed+=item.demand-item.sold;c.remaining--;if(item.sold<item.demand)news(s,'Contract delivery shortfall',c.client+' received '+item.sold+' of '+item.demand+' committed units. Reputation affected.');if(c.remaining===0){news(s,'Contract completed',c.client+' delivered '+c.delivered+' of '+(c.units*c.duration)+' total promised units.');recordCommerce(s,'Contract ended',c.client+' · delivered '+c.delivered+' · missed '+c.missed)}}s.commerce.opps=s.commerce.opps.filter(o=>Number(o.id.split(':')[0])>=s.month-2).slice(-80);s.commerce.contracts=s.commerce.contracts.filter(c=>c.remaining>0||s.month-c.started<18).slice(-80)}

@@ -1,3 +1,4 @@
+import {studioRange} from './product-studio.js';
 // Fictional local operating infrastructure. Existing sites receive already-owned assets,
 // never a retroactive purchase or rewrite of previous income.
 import {sectorSpecs} from './sector.js';
@@ -25,5 +26,5 @@ export function localAssetQuote(s,I,b,regionCost=1){
  return {cost,d,eligible:!s.closed&&b.assets<d.max&&s.cash>=cost,reason:s.closed?'Company closed':b.assets>=d.max?'Maximum operating assets reached':s.cash<cost?'Insufficient cash':''};
 }
 export function operatingRange(s,r){
- return s.month<10000&&[s.cash+r.profit,s.cash+r.profit-r.repay,r.cash,...r.branches.rows.map(row=>s.expansion.branches.find(b=>b.id===row.id).cumulative+row.profit),...r.acquisitions.rows.map(row=>s.acquisitions.subs.find(b=>b.id===row.id).cumulative+row.profit)].every(safeMoney);
+ return s.month<10000&&studioRange(s,r)&&[s.cash+r.profit,s.cash+r.profit-r.repay,r.cash,...r.branches.rows.map(row=>s.expansion.branches.find(b=>b.id===row.id).cumulative+row.profit),...r.acquisitions.rows.map(row=>s.acquisitions.subs.find(b=>b.id===row.id).cumulative+row.profit)].every(safeMoney);
 }

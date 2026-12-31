@@ -39,6 +39,10 @@ export function ceoReport(s,month){
  else if(r.profit>0)wins.push('Positive operating profit of '+money(r.profit)+'.');
  else issues.push(issue('watch','Break-even month','Operating profit was zero; financing and one-time spending can still reduce cash.','Review margin and costs','finance'));
  if(r.challengeEvents?.length)for(const title of r.challengeEvents){if(title==='CEO scenario ended')issues.push(issue('watch',title,'The deadline or a scenario condition was not met. Your regular career can continue.','Review challenge result','journey'));else wins.push(title+'. Review your CEO journey for the saved result.');}
+ const projectIssues=(r.commerce?.projects||[]).filter(p=>p.overrun>0||p.vacant),productLosses=(r.commerce?.lines||[]).filter(l=>Number.isFinite(l.contribution)&&l.contribution<0),pilotResults=r.commerce?.pilots||[];
+ if(projectIssues.length)issues.push(issue('watch','Product development needs attention',projectIssues.length+' project(s) had a delay, extra cost or vacant lead.','Review Product Studio','product'));
+ if(productLosses.length)issues.push(issue('watch','Live product contribution negative',productLosses.map(x=>x.name+' ('+money(x.contribution)+')').join(', ')+'. Review demand, price and dedicated costs.','Review product performance','product'));
+ if(pilotResults.length){const weak=pilotResults.filter(p=>p.feedback===null||p.feedback<60||p.sold<p.demand);if(weak.length)issues.push(issue('watch','Pilot results need review',weak.map(p=>p.name).join(', ')+' did not fully validate customer response or delivery.','Review pilot feedback','product'));else wins.push('Product pilot feedback collected. Review the launch decision in Product Studio.')}
  const bottleneck=r.hqBottleneck;
  if(bottleneck?.kind==='no-ops')issues.push(issue('critical','No HQ delivery capacity','No Operations capacity was available when this month was processed. Independent branches and subsidiaries may still earn revenue.','Review Operations staffing','hr'));
  else if(finite(fulfilled)&&fulfilled<.9){

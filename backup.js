@@ -25,6 +25,14 @@ function validateHistory(h){
  require(h.revenue-h.expenses===h.profit&&h.opening+h.profit-h.repay+cashAdjustment(h)===h.cash,'A historical cash balance does not reconcile.');
  if(h.workingCapital!==undefined)require(validWorkingCapital(h.workingCapital,h),'Invalid historical invoice balance.');
  if(h.commerce){require(requiredNums(h.commerce,['basePotential','baseSold','baseRevenue','baseCogs','revenue','cogs','sold','potential'])&&array(h.commerce.lines,8)&&array(h.commerce.contracts,80)&&[...h.commerce.lines,...h.commerce.contracts].every(x=>requiredNums(x,['demand','sold','revenue','cogs'])&&typeof x.name==='string'),'Damaged commercial history.')}
+ if(h.commerce?.studio!==undefined){
+  const c=h.commerce,t=c.studio,int=n=>Number.isSafeInteger(n)&&n>=0,tot=(rows,k)=>rows.reduce((a,x)=>a+x[k],0);
+  require(array(c.pilots,3)&&array(c.projects,4)&&requiredNums(t,['marketing','upkeep','development','pilotCosts']),'Invalid product lifecycle history.');
+  require(c.lines.every(x=>['marketing','upkeep','revenue','cogs','demand','sold'].every(k=>int(x[k]))&&x.sold<=x.demand&&Number.isSafeInteger(x.contribution)&&x.contribution===x.revenue-x.cogs-x.marketing-x.upkeep&&int(x.satisfaction)&&x.satisfaction<=100&&int(x.nextQuality)&&x.nextQuality<=100&&int(x.nextDemand)),'Invalid live-product accounting.');
+  require(c.pilots.every(x=>typeof x.name==='string'&&['demand','sold','cogs'].every(k=>int(x[k]))&&x.sold<=x.demand&&x.revenue===0&&(x.sold===0?x.feedback===null:int(x.feedback)&&x.feedback<=100)),'Invalid pilot sample accounting.');
+  require(c.projects.every(x=>['build','upgrade'].includes(x.kind)&&['cost','overrun','next','step'].every(k=>int(x[k]))&&x.cost>=x.overrun&&x.next<=100),'Invalid development costs.');
+  const extra=[...c.contracts,...c.lines,...c.pilots];require(t.marketing===tot(c.lines,'marketing')&&t.upkeep===tot(c.lines,'upkeep')&&t.development===tot(c.projects,'cost')&&t.pilotCosts===tot(c.pilots,'cogs')&&c.revenue===c.baseRevenue+tot(extra,'revenue')&&c.cogs===c.baseCogs+tot(extra,'cogs')&&c.sold===c.baseSold+tot(extra,'sold')&&c.potential===c.basePotential+tot(extra,'demand'),'Product and commercial history does not reconcile.');
+ }
  validateRows(h,'branches',['demand','sold','capacity','revenue','expenses','profit','staff']);
  validateRows(h,'acquisitions',['demand','sold','capacity','revenue','expenses','profit','staff']);
  if(h.sector)require(requiredNums(h.sector,['count','condition','nextCondition','upkeep']),'Damaged industry history.');
