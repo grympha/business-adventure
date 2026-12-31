@@ -21,13 +21,14 @@ function validateRows(h,field,keys){
 }
 function validateHistory(h){
  require(requiredNums(h,['month','opening','potential','sold','capacity','revenue','cogs','wages','rent','fixed','marketing','development','service','expenses','profit','repay','cash','quality','satisfaction','reputation','deliveryRatio','serviceRatio','morale','staff']),'A monthly financial record is invalid.');
+ require(['opening','cash','revenue','expenses','profit','repay'].every(k=>Number.isSafeInteger(h[k])),'Historical money exceeds the exact accounting range.');
  require(h.revenue-h.expenses===h.profit&&h.opening+h.profit-h.repay+cashAdjustment(h)===h.cash,'A historical cash balance does not reconcile.');
  if(h.workingCapital!==undefined)require(validWorkingCapital(h.workingCapital,h),'Invalid historical invoice balance.');
  if(h.commerce){require(requiredNums(h.commerce,['basePotential','baseSold','baseRevenue','baseCogs','revenue','cogs','sold','potential'])&&array(h.commerce.lines,8)&&array(h.commerce.contracts,80)&&[...h.commerce.lines,...h.commerce.contracts].every(x=>requiredNums(x,['demand','sold','revenue','cogs'])&&typeof x.name==='string'),'Damaged commercial history.')}
  validateRows(h,'branches',['demand','sold','capacity','revenue','expenses','profit','staff']);
  validateRows(h,'acquisitions',['demand','sold','capacity','revenue','expenses','profit','staff']);
  if(h.sector)require(requiredNums(h.sector,['count','condition','nextCondition','upkeep']),'Damaged industry history.');
- if(h.financing)require(requiredNums(h.financing,['bridge','principal','interest','total']),'Damaged financing history.');
+ if(h.financing){require(requiredNums(h.financing,['bridge','principal','interest','total']),'Damaged financing history.');if(h.financing.advancePrincipal!==undefined){const f=h.financing;require(['advancePrincipal','advanceFee'].every(k=>Number.isSafeInteger(f[k])&&f[k]>=0)&&f.advancePrincipal+f.advanceFee<=(h.workingCapital?.collected??0)&&f.total===f.bridge+f.principal+f.interest+f.advancePrincipal+f.advanceFee&&f.total===h.repay,'Damaged advance repayment record.')}}
 }
 function validateState(raw){
  require(isObj(raw)&&raw.v===1&&Object.hasOwn(industries,raw.industry)&&typeof raw.name==='string'&&raw.name.length>0&&raw.name.length<=36,'Not a supported company save.');
@@ -38,6 +39,7 @@ function validateState(raw){
  for(const h of raw.history)validateHistory(h);
  for(let i=1;i<raw.history.length;i++){const a=raw.history[i-1],b=raw.history[i];if(b.workingCapital&&a.month+1===b.month)require((a.workingCapital?.closing??0)===b.workingCapital.opening,'Invoice ledger continuity is invalid.');}
  require(raw.history.every((h,k)=>Number.isSafeInteger(h.month)&&h.month<raw.month&&(!k||h.month>raw.history[k-1].month)),'Monthly records are out of order.');
+ require(Number.isSafeInteger(raw.cash),'Cash balance exceeds the exact accounting range.');
  const n=normalize(raw);require(n&&n.employees.length===raw.employees.length&&n.history.length===raw.history.length&&n.cash===raw.cash&&n.month===raw.month&&n.name===raw.name,'Save failed validation or would lose information.');
  // These imported history collections are read by charts and reports; require their exact expected shapes.
  require(n.market.records.every(x=>requiredNums(x,['month','share','total','playerSold','rank'])),'Damaged market records.');
@@ -46,7 +48,8 @@ function validateState(raw){
  return n;
 }
 export async function makeBackup(state,now=new Date()){
- const n=normalize(JSON.parse(JSON.stringify(state)));require(n,'No company is available to back up.');
+ const raw=JSON.parse(JSON.stringify(state));require(Number.isSafeInteger(raw?.cash),'Cash balance is invalid or exceeds the exact accounting range.');
+ const n=normalize(raw);require(n,'No valid company is available to back up.');validateState(n);
  // Validate first so every exported file can be restored.
  validateState(n);
  const payload=JSON.stringify(n),checksum=await sha256(payload);

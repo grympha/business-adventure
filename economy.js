@@ -22,9 +22,9 @@ export function normalizeEconomy(raw,s){
  if(raw===undefined)return s.history.some(r=>r.workingCapital)?null:newEconomy(s);
  if(!raw||raw.v!==1||!int(raw.start)||raw.start<1||raw.start>s.month||!int(raw.seed)||raw.seed>0xffffffff||!Object.hasOwn(creditPolicies,raw.policy)||!Array.isArray(raw.receivables)||raw.receivables.length>12)return null;
  const rows=raw.receivables;
- if(!rows.every(x=>x&&int(x.issued)&&x.issued>=raw.start&&x.issued<s.month&&int(x.due)&&x.due>x.issued&&x.due<=x.issued+2&&x.due>=s.month-1&&int(x.amount)&&x.amount>0&&x.amount<=1e9&&typeof x.late==='boolean'&&(!x.late||x.due===s.month-1)))return null;
+ if(!rows.every(x=>x&&int(x.issued)&&x.issued>=raw.start&&x.issued<s.month&&int(x.due)&&x.due>x.issued&&x.due<=x.issued+2&&x.due>=s.month-1&&int(x.amount)&&x.amount>0&&typeof x.late==='boolean'&&(!x.late||x.due===s.month-1)))return null;
  const total=rows.reduce((n,x)=>n+x.amount,0),last=s.history.at(-1)?.workingCapital;
- if(!Number.isSafeInteger(total)||total>1e9||last&&last.closing!==total||!last&&total!==0)return null;
+ if(!Number.isSafeInteger(total)||last&&last.closing!==total||!last&&total!==0)return null;
  return {v:1,start:raw.start,seed:raw.seed,policy:raw.policy,receivables:rows.map(x=>({issued:x.issued,due:x.due,amount:x.amount,late:x.late}))};
 }
 export function setCreditPolicy(s,key){if(s.closed||!s.economy||!Object.hasOwn(creditPolicies,key))return false;s.economy.policy=key;return true}
@@ -38,8 +38,8 @@ export function economyFactors(s){
 }
 export const salaryIndex=s=>economyFactors(s).salaryIndex;
 // All HQ contracts have agreed invoice terms: a fixed share is paid in 30/60 days.
-// The original business and launched products use the current policy; other group entities use immediate settlement.
-export function projectReceivables(s,commerce,revenue,financePower,f=economyFactors(s)){
+// The original business and launched products use the current policy; local entities also invoice a location-independent share of sales.
+export function projectReceivables(s,commerce,revenue,financePower,f=economyFactors(s),localRevenue=0){
  const month=s.month,rows=s.economy?.receivables||[],opening=rows.reduce((n,x)=>n+x.amount,0),next=[];
  let collected=0,late=0,dueNow=0;
  const lateRate=clamp(f.lateRate-Math.min(.10,Math.max(0,financePower)*.035),0,.25);
@@ -51,11 +51,11 @@ export function projectReceivables(s,commerce,revenue,financePower,f=economyFact
   if(delayed)next.push({...x,amount:delayed,late:true});
  }
  const contractRevenue=commerce.contracts.reduce((n,x)=>n+x.revenue,0),nonContract=commerce.revenue-contractRevenue;
- const directCredit=f.days?round(nonContract*f.creditShare):0,contractCredit=round(contractRevenue*f.contractCredit);
+ const localCredit=f.days?round(localRevenue*f.creditShare*.8):0,directCredit=f.days?round(nonContract*f.creditShare)+localCredit:0,contractCredit=round(contractRevenue*f.contractCredit);
  const by60=round(contractCredit*.30),by30=contractCredit-by60;const d30=by30+(f.days===30?directCredit:0),d60=by60+(f.days===60?directCredit:0);
  if(d30)next.push({issued:month,due:month+1,amount:d30,late:false});if(d60)next.push({issued:month,due:month+2,amount:d60,late:false});
  const creditSales=directCredit+contractCredit,closing=opening+creditSales-collected,received=revenue-creditSales+collected,adjustment=collected-creditSales;
- return {v:1,opening,creditSales,collected,dueNow,late,closing,received,adjustment,dueNext:next.filter(x=>x.due<=month+1).reduce((n,x)=>n+x.amount,0),dueLater:next.filter(x=>x.due>month+1).reduce((n,x)=>n+x.amount,0),policy:f.policy,directCredit,contractCredit,next};
+ return {v:1,opening,creditSales,collected,dueNow,late,closing,received,adjustment,dueNext:next.filter(x=>x.due<=month+1).reduce((n,x)=>n+x.amount,0),dueLater:next.filter(x=>x.due>month+1).reduce((n,x)=>n+x.amount,0),policy:f.policy,directCredit,contractCredit,localCredit,next};
 }
 export function settleReceivables(s,r,news){
  const {next,...record}=r.workingCapital;s.economy.receivables=next;r.workingCapital=record;
@@ -65,6 +65,6 @@ export function settleReceivables(s,r,news){
 export function validWorkingCapital(w,r){
  if(!w||w.v!==1||!Object.hasOwn(creditPolicies,w.policy))return false;
  for(const k of ['opening','creditSales','collected','dueNow','late','closing','received','dueNext','dueLater','directCredit','contractCredit'])if(!int(w[k]))return false;
- return Number.isSafeInteger(w.adjustment)&&w.creditSales<=r.revenue&&w.collected<=w.opening&&w.dueNow<=w.opening&&w.dueNow===w.collected+w.late&&w.creditSales===w.directCredit+w.contractCredit&&w.closing===w.opening+w.creditSales-w.collected&&w.received===r.revenue-w.creditSales+w.collected&&w.adjustment===w.collected-w.creditSales&&w.dueNext+w.dueLater===w.closing;
+ return (w.localCredit===undefined||int(w.localCredit)&&w.localCredit<=w.directCredit)&&Number.isSafeInteger(w.adjustment)&&w.creditSales<=r.revenue&&w.collected<=w.opening&&w.dueNow<=w.opening&&w.dueNow===w.collected+w.late&&w.creditSales===w.directCredit+w.contractCredit&&w.closing===w.opening+w.creditSales-w.collected&&w.received===r.revenue-w.creditSales+w.collected&&w.adjustment===w.collected-w.creditSales&&w.dueNext+w.dueLater===w.closing;
 }
 export const cashAdjustment=r=>r.workingCapital?.adjustment??0;

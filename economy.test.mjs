@@ -23,7 +23,7 @@ test('fixed contract terms, credit share and finance staffing change timing, nev
  assert(staffed.late<unstaffed.late);assert.equal(staffed.collected+staffed.late,10000);
 });
 test('positive profit can coincide with cash decline and creates actionable actual report',()=>{
- const s=create(),r=close(s);assert(r.profit>0);assert(r.cash<r.opening);const x=ceoReport(s,1);assert(x.issues.some(i=>i.title==='Profit without positive cash movement'));assert.match(workingCapitalView(s,forecast(s)),/Payment policy for future HQ non-contract sales/);
+ const s=create(),r=close(s);assert(r.profit>0);assert(r.cash<r.opening);const x=ceoReport(s,1);assert(x.issues.some(i=>i.title==='Profit without positive cash movement'));assert.match(workingCapitalView(s,forecast(s)),/Payment policy for future non-contract group sales/);
 });
 test('all seven industries have a specific deterministic shock and all modes have distinct pressure',()=>{
  for(const id of Object.keys(industries)){
@@ -45,9 +45,9 @@ test('legacy ledger activates new economy prospectively with no unexplained invo
  const bad=structuredClone(n);bad.economy.receivables[0].amount++;assert.equal(normalize(bad),null);
  const badMath=structuredClone(n);badMath.history.at(-1).workingCapital.adjustment++;await assert.rejects(makeBackup(badMath),/reconcile|invoice/);
 });
-test('all group sales and costs reconcile while branch and subsidiary revenue settles immediately',()=>{
+test('group sales, costs and local credit reconcile',()=>{
  const s=create('food');for(let i=0;i<3;i++)close(s);s.stage=4;s.cash=1e6;s.reputation=92;s.governance.confidence=80;assert(openBranch(s,'penang','growth'));assert(investigateTarget(s,'studio'));assert.equal(acquireCompany(s,'studio',100),'acquired');
- const r=close(s);assert(r.branches.revenue>0);assert(r.acquisitions.revenue>0);assert.equal(r.revenue,r.commerce.revenue+r.branches.revenue+r.acquisitions.revenue);assert(r.workingCapital.creditSales<=r.commerce.revenue);assert.equal(r.workingCapital.received,r.revenue-r.workingCapital.creditSales+r.workingCapital.collected);
+ const r=close(s);assert(r.branches.revenue>0);assert(r.acquisitions.revenue>0);assert.equal(r.revenue,r.commerce.revenue+r.branches.revenue+r.acquisitions.revenue);assert(r.workingCapital.localCredit>0);assert(r.workingCapital.creditSales<=r.revenue);assert.equal(r.workingCapital.received,r.revenue-r.workingCapital.creditSales+r.workingCapital.collected);
 });
 test('cash bridge model and treasury controls persist through actual game entry-point click handlers',async()=>{
  const ids=new Map(),s=create(),data=new Map([['business-adventure-v1',JSON.stringify(s)]]);

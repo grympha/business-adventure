@@ -1,4 +1,6 @@
 // Entirely fictional company acquisitions; no real securities, business or payments.
+import {localAssets,assetCount,localLimits,safeMoney} from './resilience.js';
+import {economyFactors} from './economy.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),round=Math.round;
 const i=(v,f,min,max)=>Number.isFinite(v)?clamp(round(v),min,max):f;
 const names={software:['Pixel Harbor Labs','Cobalt Workflow','Redwood Cloud Services'],food:['Morning Hearth Cafe','Maple Kitchen Co.','Silver Orchid Catering'],retail:['Northline Boutique','Cedar Supply House','Mercury Online Store'],dooh:['Brightway Display Co.','Orbit Outdoor Media','Skyline Screen Services'],delivery:['Bluewheel Couriers','Cedar Route Logistics','Eastway Parcel Hub'],mamak:['Kedai Roti Damai','Warung Teh Bintang','Dapur Nasi Seroja'],franchise:['Oak Grill Outlet','Cedar Crunch Kitchen','Sunset Meal House']};
@@ -14,12 +16,12 @@ export const integrationModes={
 };
 export const targets=s=>archetypes.map((t,k)=>({...t,name:names[s.industry][k]}));
 export const target=(s,id)=>targets(s).find(t=>t.id===id);
-export const subsidiaryWage=(I)=>round(1900*I.wage/50)*50;
+export const subsidiaryWage=(I)=>round(2200*I.wage/50)*50;
 export function newAcquisitions(){return {v:1,reports:{},rejected:{},subs:[],sold:[],records:[]}}
 export function normalizeAcquisitions(o,s,I){
- const a=newAcquisitions();if(!o||o.v!==1)return a;
+ const a=newAcquisitions();if(!o||o.v!==1)return a;if(Array.isArray(o.subs)&&o.subs.some(b=>b&&target(s,b.id)&&!safeMoney(b.cumulative)))return null;
  for(const t of targets(s)){if(o.reports?.[t.id]===true)a.reports[t.id]=true;const m=o.rejected?.[t.id];if(Number.isFinite(m))a.rejected[t.id]=i(m,s.month,1,s.month)}
- const seen=new Set();a.subs=(Array.isArray(o.subs)?o.subs:[]).filter(x=>x&&target(s,x.id)&&!seen.has(x.id)&&seen.add(x.id)).map(x=>{const t=target(s,x.id),mode=Object.hasOwn(integrationModes,x.mode)?x.mode:'preserve';return {id:x.id,staff:i(x.staff,t.staff,1,t.staff),demand:i(x.demand,round(I.demand*t.demand),0,round(I.demand*t.demand*4)),mode,remaining:i(x.remaining,0,0,integrationModes[mode].months),opened:i(x.opened,1,1,s.month),purchase:i(x.purchase,t.ask+t.liability,0,1e7),cumulative:i(x.cumulative,0,-1e9,1e9),invested:i(x.invested,0,0,1e7)}});
+ const seen=new Set();a.subs=(Array.isArray(o.subs)?o.subs:[]).filter(x=>x&&target(s,x.id)&&!seen.has(x.id)&&seen.add(x.id)).map(x=>{const t=target(s,x.id),mode=Object.hasOwn(integrationModes,x.mode)?x.mode:'preserve';return {id:x.id,staff:i(x.staff,t.staff,1,t.staff),demand:i(x.demand,round(I.demand*t.demand),0,round(I.demand*t.demand*4)),mode,remaining:i(x.remaining,0,0,integrationModes[mode].months),opened:i(x.opened,1,1,s.month),purchase:i(x.purchase,t.ask+t.liability,0,1e7),cumulative:x.cumulative,assets:assetCount(s,I,x.assets,round(I.capacity*(.45+i(x.staff,t.staff,1,t.staff)*.8))),invested:i(x.invested,0,0,1e7)}});
  a.sold=Array.isArray(o.sold)?o.sold.filter(x=>target(s,x)&&!seen.has(x)).slice(0,3):[];a.records=Array.isArray(o.records)?o.records.filter(x=>x&&Number.isFinite(x.month)&&typeof x.title==='string'&&typeof x.detail==='string').slice(0,60):[];return a;
 }
 export function trackDeal(s,title,detail){s.acquisitions.records.unshift({month:s.month,title,detail});s.acquisitions.records=s.acquisitions.records.slice(0,60)}
@@ -29,13 +31,15 @@ export function bidQuote(s,id,percent=95){
  const price=round(t.ask*percent/100),total=price+t.liability,gate=dealGate(s,t),reason=gate||(!s.acquisitions.reports[id]?'Complete due diligence first':s.cash<total?'Insufficient funds for purchase and liability settlement':'');
  return {t,percent,price,total,accepted:percent>=t.threshold,eligible:!reason,reason};
 }
-export function makeSubsidiary(s,I,t,price){return {id:t.id,staff:t.staff,demand:round(I.demand*t.demand),mode:'preserve',remaining:0,opened:s.month,purchase:price+t.liability,cumulative:-(price+t.liability+t.dd),invested:t.dd}}
+export function makeSubsidiary(s,I,t,price){return {id:t.id,staff:t.staff,assets:localAssets(s,I,I.capacity*(.45+t.staff*.8)),demand:round(I.demand*t.demand),mode:'preserve',remaining:0,opened:s.month,purchase:price+t.liability,cumulative:-(price+t.liability+t.dd),invested:t.dd}}
 export function subsidiaryProjection(s,I,b,cf=1){
  const t=target(s,b.id),m=integrationModes[b.mode],ready=b.remaining===0,costRelief=ready?m.discount:0,acq=ready?m.acquisition:1;
- const acquired=round(I.demand*t.demand*.10*(.55+s.reputation/100)*acq),churn=round(b.demand*clamp(.07+t.riskChurn-(ready&&b.mode==='collaborative'?.025:0),.025,.35));
- const demand=clamp(b.demand+acquired-churn,0,round(I.demand*t.demand*4)),capacity=round(I.capacity*(.45+b.staff*.8)),sold=Math.min(demand,capacity),price=Math.max(1,round(I.price*t.price));
- const revenue=sold*price,royalty=round(revenue*(I.royalty||0)),cogs=round(sold*I.cost*t.cost*cf*(1-costRelief))+royalty,wages=b.staff*subsidiaryWage(I),rent=t.rent,fixed=400+b.staff*100+(b.remaining?500*(archetypes.findIndex(x=>x.id===b.id)+1):0),marketing=400,expenses=cogs+wages+rent+fixed+marketing,profit=revenue-expenses;
- return {id:b.id,name:t.name,demand,sold,capacity,price,revenue,cogs,royalty,wages,rent,fixed,marketing,expenses,profit,staff:b.staff,mode:b.mode,remaining:b.remaining};
+ const e=economyFactors(s),pressure=s.journey?.difficulty==='challenge'?1.25:s.journey?.difficulty==='relaxed'?.85:1;
+ const infrastructure=localLimits(s,I,b,round(I.capacity*(.35+b.staff*.68)));
+ const overload=Math.max(0,1-infrastructure.capacity/Math.max(1,b.demand)),acquired=round(I.demand*t.demand*.09*(.55+s.reputation/100)*acq*e.season),churn=round(b.demand*clamp(.08+t.riskChurn+overload*.25*pressure+e.churn-(ready&&b.mode==='collaborative'?.025:0),.025,.35));
+ const demand=clamp(b.demand+acquired-churn,0,round(I.demand*t.demand*4)),capacity=infrastructure.capacity,sold=Math.min(demand,capacity),price=Math.max(1,round(I.price*t.price));
+ const revenue=sold*price,royalty=round(revenue*(I.royalty||0)),cogs=round(sold*I.cost*t.cost*cf*(1-costRelief))+royalty,wages=round(b.staff*subsidiaryWage(I)*e.salaryIndex),rent=round(t.rent*(1+Math.max(0,b.assets-localAssets(s,I,I.capacity*(.45+t.staff*.8)))*.04)*e.inflation),fixed=round((600+b.staff*150)*e.inflation)+infrastructure.upkeep+round(revenue*.075*pressure)+(b.remaining?500*(archetypes.findIndex(x=>x.id===b.id)+1):0),marketing=400,expenses=cogs+wages+rent+fixed+marketing,profit=revenue-expenses;
+ return {...infrastructure,id:b.id,name:t.name,demand,sold,capacity,price,revenue,cogs,royalty,wages,rent,fixed,marketing,expenses,profit,staff:b.staff,mode:b.mode,remaining:b.remaining};
 }
 export function portfolio(s,I,cf){const rows=s.acquisitions.subs.map(b=>subsidiaryProjection(s,I,b,cf)),out={rows};for(const k of ['demand','sold','capacity','revenue','cogs','royalty','wages','rent','fixed','marketing','expenses','profit','staff'])out[k]=rows.reduce((a,x)=>a+x[k],0);return out}
 export const acquiredStaff=s=>s.acquisitions.subs.reduce((a,b)=>a+b.staff,0);

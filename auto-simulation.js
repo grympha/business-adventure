@@ -23,7 +23,7 @@ export function autoPauseReason(s,r,{wasGuided=false}={}){
  if(s.closed)return 'company closed';
  if(s.cash<0)return 'cash crisis needs your attention';
  if(s.pending)return 'board decision required';
- if(r.resignations>0)return 'an employee resigned';
+ if(r.resignations>0||r.branches?.rows?.some(x=>x.resignation))return 'an employee resigned';
  if(s.employees.some(e=>e.risk?.since===r.month))return 'a new employee retention warning needs review';
  if(r.commerce?.contractMissed>0)return 'customer contract delivery fell short';
  if(r.profit>0&&r.cash<r.opening&&r.workingCapital?.adjustment<0)return 'cash declined despite operating profit; review invoice collections';

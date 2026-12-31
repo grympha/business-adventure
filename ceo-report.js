@@ -44,6 +44,11 @@ export function ceoReport(s,month){
   const label=assets?'Operating assets constrained HQ':bottleneck?.kind==='staff'?'Operations staffing constrained HQ':'HQ demand exceeded deliveries';
   issues.push(issue('watch',label,number(r.hqPotential-r.hqSold)+' HQ units unserved ('+percent(fulfilled)+' fulfilled). '+(assets?(typeof bottleneck.label==='string'?bottleneck.label+'. ':'')+'Review operating assets before increasing demand.':bottleneck?.kind==='staff'?'Extra demand alone will not resolve a staffing bottleneck.':'Review staffing and delivery capacity.'),assets&&r.sector?'Review industry operations':'Review Operations staffing',assets&&r.sector?'sector':'hq'));
  }else if(finite(fulfilled)&&fulfilled>=.95&&r.hqSold>0)wins.push('HQ fulfilled '+percent(fulfilled)+' of demand.');
+ const localRows=[...(r.branches?.rows||[]),...(r.acquisitions?.rows||[])];
+ const localLosses=localRows.filter(x=>x.profit<0),localAssetGaps=localRows.filter(x=>Number.isFinite(x.assetCapacity)&&x.assetCapacity<x.staffCapacity&&x.demand>x.assetCapacity),localDepartures=(r.branches?.rows||[]).filter(x=>x.resignation);
+ if(localLosses.length)issues.push(issue('watch','Local operations losing money',localLosses.map(x=>x.name+' ('+money(x.profit)+')').join(', ')+'. Review local operating costs and demand.','Review regional profit and loss','expansion'));
+ if(localAssetGaps.length)issues.push(issue('watch','Local equipment limited deliveries',localAssetGaps.map(x=>x.name+' · '+x.assetLabel).join(', ')+'. Additional staff alone would not fix these bottlenecks.','Review local operating assets','expansion'));
+ if(localDepartures.length)issues.push(issue('critical','Local staff resigned',localDepartures.map(x=>x.name).join(', ')+'. Review local workload, staffing and team coaching.','Review branch teams','expansion'));
  if(r.commerce?.contractMissed>0)issues.push(issue('critical','Contract delivery shortfall',number(r.commerce.contractMissed)+' committed units missed. Contract delivery affects reputation.','Review commitments in Sales pipeline','sales'));
  if(r.resignations>0||snapshot?.retention>0||r.morale<60){
   const counts=[finite(r.resignations)?number(r.resignations)+' resigned this month':null,snapshot?number(snapshot.retention)+' remaining staff at risk at close':null].filter(Boolean).join(' · ');
